@@ -222,10 +222,11 @@ canvas{display:block; touch-action:none;}
     </div>
     <div class="row">Box Size <input type="number" id="renkoSize" value="0.1" step="0.01"></div>
 
-    <h4>Broker price offset (this symbol)</h4>
-    <div class="row">Offset (broker − Binance) <input type="number" id="symOffset" value="0" step="0.01"></div>
-    <div class="row">Broker price now <input type="number" id="brokerNow" placeholder="Ultima XAUUSD" step="0.01"> <button class="chip-btn" id="btnSetOffset">Set</button></div>
-    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Gold: select XAUUSDT.P, type the Ultima MT5 price you see right now and tap Set. The whole chart (history + live ticks) shifts onto that price. Offset is not constant (spread, news, weekends) — re-set it now and then. Saved per symbol.</div>
+    <h4>Broker price adjust (this symbol)</h4>
+    <div class="row">Mode <select id="symAdjMode"><option value="offset">Offset (+ fixed)</option><option value="ratio">Ratio (× multiplier)</option></select></div>
+    <div class="row"><span id="symAdjLabel">Offset (broker − Binance)</span> <input type="number" id="symAdjVal" value="0" step="0.01"></div>
+    <div class="row">Broker price now <input type="number" id="brokerNow" placeholder="Ultima price" step="0.01"> <button class="chip-btn" id="btnSetOffset">Set</button></div>
+    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Pick the Binance symbol (e.g. XAUUSDT.P), type the broker (Ultima MT5) price you see right now and tap Set. The whole chart (history + live ticks) shifts onto that price. Offset suits gold/silver; Ratio suits crypto (BTC/ETH/SOL). The gap is not constant — re-set it now and then. Saved per symbol.</div>
 
     <h4>Renko Line (overlay indicator)</h4>
     <div class="row">Mode
@@ -411,7 +412,7 @@ const state = {
     sessionBreaks: false
   },
   settings: {
-    offsets: {},                                       // per-symbol price offset (broker price − Binance price), e.g. {'XAUUSDT.P': 2.35}
+    offsets: {}, ratios: {}, adjModes: {},                                       // per-symbol price offset (broker price − Binance price), e.g. {'XAUUSDT.P': 2.35}
     renkoMode: 'pct', renkoSize: 0.1,                 // Renko CHART (ClassicRenko) box size
     rlMode: 'pct', rlSize: 0.1,                        // Renko LINE overlay (RenkoEngine) box size — independent of the chart above
     boxAtrPeriod: 7, boxDivisor: 46, rlDivisor: 12,                  // ATR-daily auto box-sizing: Renko Line = ATR(period)-daily, Renko brick = that / divisor
@@ -452,12 +453,28 @@ function apiSymbol(displaySymbol){
   return displaySymbol.toUpperCase().replace(/\.P$/, ''); // 'BTCUSDT.P' (futures) -> real Binance symbol 'BTCUSDT'
 }
 
-// Broker price offset: lets a Binance contract (e.g. XAUUSDT.P gold perp) be shifted onto a broker's
-// price (e.g. Ultima Markets XAUUSD). Applied at every point where Binance prices enter the app.
+// Broker price adjustment: lets a Binance contract (e.g. XAUUSDT.P gold perp) be shifted onto a broker's
+// price (e.g. Ultima Markets XAUUSD). Two modes per symbol: 'offset' (price + fixed amount) or
+// 'ratio' (price x multiplier). Applied at every point where Binance prices enter the app.
+function symMode(sym){ const m = state.settings.adjModes && state.settings.adjModes[sym || state.symbol]; return m === 'ratio' ? 'ratio' : 'offset'; }
 function symOffset(sym){
   const o = state.settings && state.settings.offsets;
   const v = o ? +o[sym || state.symbol] : 0;
   return isFinite(v) ? v : 0;
+}
+function symRatio(sym){
+  const r = state.settings && state.settings.ratios;
+  const v = r ? +r[sym || state.symbol] : 1;
+  return (isFinite(v) && v > 0) ? v : 1;
+}
+function symAdj(sym){ // returns a function: raw Binance price -> broker-aligned price
+  sym = sym || state.symbol;
+  if (symMode(sym) === 'ratio'){ const r = symRatio(sym); return p => p * r; }
+  const o = symOffset(sym); return p => p + o;
+}
+function symUnadj(p, sym){ // broker-aligned price -> raw Binance price
+  sym = sym || state.symbol;
+  return symMode(sym) === 'ratio' ? p / symRatio(sym) : p - symOffset(sym);
 }
 
 async function fetchHistorical(displaySymbol, targetTf, onProgress){
@@ -495,8 +512,8 @@ async function fetchHistorical(displaySymbol, targetTf, onProgress){
       if (!res.ok) throw new Error('REST ' + res.status);
       const raw = await res.json();
       if (!raw.length) break;
-      const off = symOffset(displaySymbol);
-      const page = raw.map(k => ({ t: k[0], o: +k[1]+off, h: +k[2]+off, l: +k[3]+off, c: +k[4]+off, v: +k[5], closed: true }));
+      const A = symAdj(displaySymbol);
+      const page = raw.map(k => ({ t: k[0], o: A(+k[1]), h: A(+k[2]), l: A(+k[3]), c: A(+k[4]), v: +k[5], closed: true }));
       all = page.concat(all);
       // Each page prepends OLDER candles in front of what's already loaded (page 0 is always
       // the most recent window). Report progress after every page so the caller can render
@@ -685,8 +702,8 @@ function startPollFallback(){
       const res = await fetch(url);
       if (!res.ok) throw new Error('poll REST ' + res.status);
       const raw = await res.json();
-      const off = symOffset();
-      const fresh = raw.map(k => ({ t:k[0], o:+k[1]+off, h:+k[2]+off, l:+k[3]+off, c:+k[4]+off, v:+k[5], closed:true }));
+      const A = symAdj();
+      const fresh = raw.map(k => ({ t:k[0], o:A(+k[1]), h:A(+k[2]), l:A(+k[3]), c:A(+k[4]), v:+k[5], closed:true }));
       const arr = state.baseCandles;
       for (const bar of fresh){
         const last = arr[arr.length-1];
@@ -766,7 +783,7 @@ function connectTickWS(){
   ws.onmessage = (msg) => {
     if (state.tickWs !== ws) return;
     let d; try { d = JSON.parse(msg.data); } catch(e){ return; }
-    onTick(+d.p + symOffset(), d.T || d.E);
+    onTick(symAdj()(+d.p), d.T || d.E);
   };
 }
 
@@ -823,8 +840,8 @@ function connectWS(){
     const k = data.k;
     if (!k) return;
     noteData();
-    const off = symOffset();
-    const bar = { t:k.t, o:+k.o+off, h:+k.h+off, l:+k.l+off, c:+k.c+off, v:+k.v, closed:k.x };
+    const A = symAdj();
+    const bar = { t:k.t, o:A(+k.o), h:A(+k.h), l:A(+k.l), c:A(+k.c), v:+k.v, closed:k.x };
     const arr = state.baseCandles;
     const last = arr[arr.length-1];
     if (last && last.t === bar.t) arr[arr.length-1] = bar;
@@ -891,7 +908,7 @@ function connectAggTradeWS(){
     if (state.ws !== ws) return;
     let data;
     try { data = JSON.parse(msg.data); } catch(e){ return; }
-    const price = +data.p + symOffset(), qty = +data.q, t = data.T || data.E;
+    const price = symAdj()(+data.p), qty = +data.q, t = data.T || data.E;
     if (!isFinite(price) || !t) return;
     onTick(price, t); // zero-latency Renko/price update, independent of 1s bar building below
     const bucketStart = Math.floor(t / bucketMs) * bucketMs;
@@ -2652,7 +2669,7 @@ function bindUI(){
   };
   indicatorDropdown.addEventListener('click', e=> e.stopPropagation());
   document.getElementById('fsSettingsBtn').onclick = ()=>{
-    { const el = document.getElementById('symOffset'); if (el) el.value = symOffset(); }
+    if (typeof window.__syncAdjUI === 'function') window.__syncAdjUI();
     document.getElementById('settingsDrawer').classList.add('open');
     document.getElementById('drawerBackdrop').classList.add('show');
   };
@@ -2708,25 +2725,44 @@ function bindUI(){
     };
   });
 
-  const syncOffsetInput = ()=>{ const el = document.getElementById('symOffset'); if (el) el.value = symOffset(); };
-  const applyOffset = async (v)=>{
-    if (!state.settings.offsets) state.settings.offsets = {};
-    if (v) state.settings.offsets[state.symbol] = +v.toFixed(4); else delete state.settings.offsets[state.symbol];
-    syncOffsetInput();
-    saveLayout();
-    await loadSymbolAndTf(); // rebuild history + bricks on the shifted prices
+  const syncAdjUI = ()=>{
+    const m = symMode();
+    const modeEl = document.getElementById('symAdjMode'), valEl = document.getElementById('symAdjVal'), lbl = document.getElementById('symAdjLabel');
+    if (!modeEl || !valEl) return;
+    modeEl.value = m;
+    if (m === 'ratio'){ lbl.textContent = 'Ratio (broker ÷ Binance)'; valEl.step = '0.0001'; valEl.value = symRatio(); }
+    else { lbl.textContent = 'Offset (broker − Binance)'; valEl.step = '0.01'; valEl.value = symOffset(); }
   };
-  document.getElementById('symOffset').onchange = e=>{ const v = parseFloat(e.target.value); applyOffset(isFinite(v) ? v : 0); };
+  window.__syncAdjUI = syncAdjUI;
+  const commitAdj = async (mode, val)=>{
+    const st = state.settings, sym = state.symbol;
+    st.offsets = st.offsets || {}; st.ratios = st.ratios || {}; st.adjModes = st.adjModes || {};
+    st.adjModes[sym] = mode;
+    if (val !== undefined){
+      if (mode === 'ratio'){
+        if (isFinite(val) && val > 0 && val !== 1) st.ratios[sym] = +val.toFixed(8); else delete st.ratios[sym];
+      } else {
+        if (isFinite(val) && val !== 0) st.offsets[sym] = +val.toFixed(4); else delete st.offsets[sym];
+      }
+    }
+    syncAdjUI();
+    saveLayout();
+    await loadSymbolAndTf(); // rebuild history + bricks on the adjusted prices
+  };
+  document.getElementById('symAdjMode').onchange = e=>{ commitAdj(e.target.value === 'ratio' ? 'ratio' : 'offset'); };
+  document.getElementById('symAdjVal').onchange = e=>{ const v = parseFloat(e.target.value); commitAdj(symMode(), isFinite(v) ? v : (symMode()==='ratio' ? 1 : 0)); };
   document.getElementById('btnSetOffset').onclick = ()=>{
     const broker = parseFloat(document.getElementById('brokerNow').value);
     if (!isFinite(broker) || broker <= 0){ alert('Type the broker price you see right now first.'); return; }
     if (state.livePrice == null){ alert('No live price yet — wait for the chart to connect, then try again.'); return; }
-    const raw = state.livePrice - symOffset(); // undo current offset to get the raw Binance price
-    applyOffset(broker - raw);
+    const raw = symUnadj(state.livePrice); // undo the current adjustment to get the raw Binance price
+    if (!(raw > 0)){ alert('Could not read the live price, try again.'); return; }
+    const m = symMode();
+    commitAdj(m, m === 'ratio' ? broker / raw : broker - raw);
     document.getElementById('brokerNow').value = '';
   };
   document.getElementById('btnSettings').onclick = ()=>{
-    syncOffsetInput();
+    syncAdjUI();
     document.getElementById('settingsDrawer').classList.add('open');
     document.getElementById('drawerBackdrop').classList.add('show');
   };
@@ -2929,7 +2965,7 @@ async function refresh24hTicker(){
     const res = await fetch(url);
     if (!res.ok) return;
     const data = await res.json();
-    state.dayOpenPrice = (+data.openPrice) ? (+data.openPrice + symOffset()) : null;
+    state.dayOpenPrice = (+data.openPrice) ? symAdj()(+data.openPrice) : null;
   } catch(e){ /* keep whatever reference we already had */ }
 }
 function updateLivePriceBar(){
