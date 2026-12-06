@@ -253,7 +253,8 @@ canvas{display:block; touch-action:none;}
     </div>
 
     <h4>AI Renko Supertrend</h4>
-    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Runs on the same bricks as the Renko chart (Box Size above). ATR length and base factor are yours; the factor adapts to volatility. Turn it on from the 📊 Indicators menu. Works on the Renko chart only.</div>
+    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Brick size: either the Renko chart's own bricks (Box Size at the top) or bricks of the Renko Line's Box Size (pick below). ATR length and base factor are yours; the factor adapts to volatility. Turn it on from the 📊 Indicators menu. Works on the Renko chart only.</div>
+    <div class="row">Brick size source <select id="aiBrickSrc"><option value="chart">Renko chart (Box Size)</option><option value="line">Renko Line size</option></select></div>
     <div class="row">ATR Length <input type="number" id="aiPeriod" value="14" min="1" step="1"></div>
     <div class="row">Base Factor <input type="number" id="aiMult" value="3" step="0.1" min="0.1"></div>
     <div class="row">Choppy Filter (ADX) <input type="checkbox" id="aiAdxOn" checked></div>
@@ -438,7 +439,7 @@ const state = {
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
     rzLevelExtend: 10,                                 // levelExtend — how many bars the core/outer boxes extend right
     stPeriod: 10, stMult: 3.0, stSource: 'close',       // classic Supertrend defaults
-    aiPeriod: 14, aiMult: 3.0, aiAdxOn: true, aiAdxThr: 15, aiLineWidth: 2, // AI Renko Supertrend (runs on the Renko chart's own bricks)
+    aiPeriod: 14, aiMult: 3.0, aiBrickSrc: 'chart', aiAdxOn: true, aiAdxThr: 15, aiLineWidth: 2, // AI Renko Supertrend (runs on the Renko chart's own bricks)
     aiBull: '#0a8f3c', aiBear: '#e11d2e',
     boLookback: 20, boSample: 200,
     colors: { up: '#089981', down: '#f23645', renkoLine: '#2962ff', renkoLineDown: '#ff9800', emaFillUp: '#089981', emaFillDown: '#f23645', emaBuy: '#089981', emaSell: '#f23645', drawLine: '#f5a623', sessionBreak: '#787b86' }, // user-customizable chart colors
@@ -1188,6 +1189,29 @@ function adaptiveMultSeries(atr, base, look){
   }
   return out;
 }
+// Classic Renko (same rules as ClassicRenko: 1 box to continue, 2 boxes to reverse) built from candle closes
+// with its own box size — used when the AI Renko Supertrend should run on bricks of a different size
+// than the Renko chart (e.g. the Renko Line's size).
+function simClassicRenko(candles, box){
+  const out = [];
+  if (!candles.length || !(box > 0)) return out;
+  let last = Math.round(candles[0].c/box)*box, dir = 0;
+  for (const k of candles){
+    const price = k.c; let g = 0;
+    while (g++ < 500){
+      if (dir >= 0){
+        if (price - last >= box){ out.push({ t:k.t, o:last, c:last+box }); last += box; dir = 1; continue; }
+        if (dir === 1 && last - price >= 2*box){ out.push({ t:k.t, o:last, c:last-box }); last -= box; dir = -1; continue; }
+        if (dir === 0 && last - price >= box){ out.push({ t:k.t, o:last, c:last-box }); last -= box; dir = -1; continue; }
+      } else {
+        if (last - price >= box){ out.push({ t:k.t, o:last, c:last-box }); last -= box; dir = -1; continue; }
+        if (price - last >= 2*box){ out.push({ t:k.t, o:last, c:last+box }); last += box; dir = 1; continue; }
+      }
+      break;
+    }
+  }
+  return out;
+}
 function emaSeries(values, period){
   const out = new Array(values.length).fill(null);
   const alpha = 2/(period+1);
@@ -1439,28 +1463,44 @@ const Indicators = {
     this.supertrendRenko = this.supertrendCore(synth, state.settings.stPeriod, state.settings.stMult, state.settings.stSource);
   },
 
-  // AI Renko Supertrend — runs on the SAME bricks as the Renko chart (so the brick size is whatever
-  // Renko Chart > Box Size is set to). ATR length + base factor are the user's own.
-  // Bands are built from the bricks (brick-based ATR). Two things come from the underlying time-based
-  // candles, because ATR/ADX measured on Renko bricks barely vary (every brick is the same size and
-  // always directional): (1) the adaptive factor = base x (candle ATR / its recent average, clamped
-  // 0.6..1.6), (2) the ADX that hides BUY/SELL labels while the market is choppy. Both are mapped to
-  // each brick by the brick's timestamp.
+  // AI Renko Supertrend. ATR length + base factor are the user's own. Brick source (setting aiBrickSrc):
+  //  'chart' = the Renko chart's own bricks (Renko Chart > Box Size);
+  //  'line'  = classic Renko simulated from the candles with the Renko Line's box size (Renko Line > Box Size),
+  //            then mapped back onto the chart's bricks by time (line stays flat between big bricks).
+  // Bands come from those bricks (brick-based ATR). The adaptive factor (base x candle ATR / its recent
+  // average, clamped 0.6..1.6) and the ADX that hides arrows while choppy come from the time-based candles,
+  // because ATR/ADX on Renko bricks barely vary (every brick is the same size and always directional).
   computeAiStOnRenkoBricks(bricks){
     if (!bricks.length){ this.aiStRenko = { line:[], dir:[], adx:[] }; return; }
     const S = state.settings, c = state.candles;
     const period = Math.max(1, Math.round(S.aiPeriod) || 14), base = (S.aiMult > 0) ? S.aiMult : 3;
-    const synth = bricks.map(b => ({ h: Math.max(b.o,b.c), l: Math.min(b.o,b.c), c: b.c }));
+    let src = bricks, mapBack = false;
+    if (S.aiBrickSrc === 'line' && c.length){
+      const box = S.rlMode === 'pct' ? c[0].c * (S.rlSize/100) : S.rlSize;
+      const sim = simClassicRenko(c, box);
+      if (sim.length > 2){ src = sim; mapBack = true; }
+    }
+    const synth = src.map(b => ({ h: Math.max(b.o,b.c), l: Math.min(b.o,b.c), c: b.c }));
     let multArr, adx;
     if (c.length > period + 2){
       const cMult = adaptiveMultSeries(atrSeries(c, period), base, 50), cAdx = adxSeries(c, 14);
-      multArr = new Array(bricks.length); adx = new Array(bricks.length);
-      for (let i=0;i<bricks.length;i++){ const k = nearestCandleIndex(bricks[i].t); multArr[i] = cMult[k]; adx[i] = cAdx[k]; }
+      multArr = new Array(src.length); adx = new Array(src.length);
+      for (let i=0;i<src.length;i++){ const k = nearestCandleIndex(src[i].t); multArr[i] = cMult[k]; adx[i] = cAdx[k]; }
     } else { // not enough candles yet — fall back to brick-based series
       multArr = adaptiveMultSeries(atrSeries(synth, period), base, 50); adx = adxSeries(synth, 14);
     }
     const core = this.supertrendCore(synth, period, base, 'close', multArr);
-    this.aiStRenko = { line: core.line, dir: core.dir, adx };
+    if (!mapBack){ this.aiStRenko = { line: core.line, dir: core.dir, adx }; return; }
+    // map the big-brick Supertrend onto the chart's bricks (two-pointer, both sorted by time)
+    const n = bricks.length, line = new Array(n).fill(null), dir = new Array(n).fill(null), adxOut = new Array(n).fill(null);
+    let k = -1;
+    for (let i=0;i<n;i++){
+      while (k+1 < src.length && src[k+1].t <= bricks[i].t) k++;
+      if (k >= 0){ line[i] = core.line[k]; dir[i] = core.dir[k]; adxOut[i] = adx[k]; }
+    }
+    let first = null; for (let i=0;i<n;i++) if (dir[i] != null){ first = dir[i]; break; }
+    for (let i=0;i<n;i++){ if (dir[i] == null) dir[i] = first == null ? 1 : first; else break; } // no fake flip before the first mapped brick
+    this.aiStRenko = { line, dir, adx: adxOut };
   },
 
   // ---- Reversal Entry Zones engine — exact port of the confirmed-pivot algorithm.
@@ -2921,7 +2961,7 @@ function bindUI(){
     rlMode:'rlMode', rlSize:'rlSize',
     boxAtrPeriod:'boxAtrPeriod', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
-    aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
+    aiBrickSrc:'aiBrickSrc', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle'
   };
   Object.entries(settingsInputs).forEach(([elId,key])=>{
@@ -3287,7 +3327,7 @@ function syncUIFromState(){
   const map = { renkoMode:'renkoMode', renkoSize:'renkoSize', rlMode:'rlMode', rlSize:'rlSize',
     boxAtrPeriod:'boxAtrPeriod', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
-    aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
+    aiBrickSrc:'aiBrickSrc', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle' };
   Object.entries(map).forEach(([elId,key])=>{
     const el = document.getElementById(elId);
