@@ -199,6 +199,7 @@ canvas{display:block; touch-action:none;}
       </div>
       <div id="indicatorDropdown" class="dropdown-panel hidden">
         <button class="chip-btn active" id="btnST">Supertrend</button>
+        <button class="chip-btn" id="btnAiST">AI Renko Supertrend</button>
         <button class="chip-btn" id="btnRenkoLine">Renko Line</button>
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnSessionBreaks">Session Breaks</button>
@@ -250,6 +251,17 @@ canvas{display:block; touch-action:none;}
     <div class="row">Line Style
       <select id="stLineStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
     </div>
+
+    <h4>AI Renko Supertrend</h4>
+    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Runs on the same bricks as the Renko chart (Box Size above). ATR length and base factor are yours; the factor adapts to volatility. Turn it on from the 📊 Indicators menu. Works on the Renko chart only.</div>
+    <div class="row">ATR Length <input type="number" id="aiPeriod" value="14" min="1" step="1"></div>
+    <div class="row">Base Factor <input type="number" id="aiMult" value="3" step="0.1" min="0.1"></div>
+    <div class="row">Choppy Filter (ADX) <input type="checkbox" id="aiAdxOn" checked></div>
+    <div class="row">ADX Threshold <input type="number" id="aiAdxThr" value="15" min="0" step="1"></div>
+    <div class="row">Cloud <input type="checkbox" id="aiCloudOn" checked></div>
+    <div class="row">Line Thickness <input type="number" id="aiLineWidth" value="2" step="0.2" min="0.5" max="6"></div>
+    <div class="row">Bull Color <input type="color" id="aiBullColor" value="#0a8f3c"></div>
+    <div class="row">Bear Color <input type="color" id="aiBearColor" value="#e11d2e"></div>
 
     <h4>EMA (trend)</h4>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Up to 4 EMA lines — untick "On" to hide a line without losing its period/color.</div>
@@ -411,6 +423,7 @@ const state = {
     reversalZones: false,
     breakoutStats: false,
     supertrend: true,
+    aiSt: false,
     sessionBreaks: false
   },
   settings: {
@@ -426,6 +439,8 @@ const state = {
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
     rzLevelExtend: 10,                                 // levelExtend — how many bars the core/outer boxes extend right
     stPeriod: 10, stMult: 3.0, stSource: 'close',       // classic Supertrend defaults
+    aiPeriod: 14, aiMult: 3.0, aiAdxOn: true, aiAdxThr: 15, aiCloudOn: true, aiLineWidth: 2, // AI Renko Supertrend (runs on the Renko chart's own bricks)
+    aiBull: '#0a8f3c', aiBear: '#e11d2e',
     boLookback: 20, boSample: 200,
     colors: { up: '#089981', down: '#f23645', renkoLine: '#2962ff', renkoLineDown: '#ff9800', emaFillUp: '#089981', emaFillDown: '#f23645', emaBuy: '#089981', emaSell: '#f23645', drawLine: '#f5a623', sessionBreak: '#787b86' }, // user-customizable chart colors
     sbIntervalHours: 1, // session-break vertical line every N hours (only used when sbIntervalEnabled is true)
@@ -1142,6 +1157,38 @@ function atrSeries(candles, period){
   }
   return out;
 }
+// Wilder ADX (trend strength 0-100) on bar-like objects with .h/.l/.c — used by the AI Renko Supertrend choppy filter
+function adxSeries(bars, period){
+  const n = bars.length, out = new Array(n).fill(null);
+  if (n < 2 || period < 1) return out;
+  let trS = 0, pS = 0, mS = 0, adx = null, dxSum = 0, dxCnt = 0;
+  for (let i=1;i<n;i++){
+    const up = bars[i].h - bars[i-1].h, dn = bars[i-1].l - bars[i].l;
+    const pdm = (up > dn && up > 0) ? up : 0, mdm = (dn > up && dn > 0) ? dn : 0;
+    const tr = trueRange(bars[i-1].c, bars[i].h, bars[i].l);
+    if (i <= period){ trS += tr; pS += pdm; mS += mdm; if (i < period) continue; }
+    else { trS = trS - trS/period + tr; pS = pS - pS/period + pdm; mS = mS - mS/period + mdm; }
+    const pdi = trS ? 100*pS/trS : 0, mdi = trS ? 100*mS/trS : 0;
+    const dx = (pdi + mdi) ? 100*Math.abs(pdi - mdi)/(pdi + mdi) : 0;
+    if (adx == null){ dxSum += dx; dxCnt++; if (dxCnt === period){ adx = dxSum/period; out[i] = adx; } }
+    else { adx = (adx*(period-1) + dx)/period; out[i] = adx; }
+  }
+  return out;
+}
+// Adaptive factor: base factor x (current ATR / its own recent average), clamped 0.6..1.6 —
+// bands widen when volatility rises and tighten when it falls.
+function adaptiveMultSeries(atr, base, look){
+  look = look || 50;
+  const n = atr.length, out = new Array(n), q = []; let sum = 0;
+  for (let i=0;i<n;i++){
+    const a = atr[i];
+    if (a == null){ out[i] = base; continue; }
+    q.push(a); sum += a; if (q.length > look) sum -= q.shift();
+    const avg = sum / q.length, r = avg > 0 ? Math.min(1.6, Math.max(0.6, a/avg)) : 1;
+    out[i] = base * r;
+  }
+  return out;
+}
 function emaSeries(values, period){
   const out = new Array(values.length).fill(null);
   const alpha = 2/(period+1);
@@ -1200,6 +1247,7 @@ const Indicators = {
   ichimoku: { conv:[], base:[], spanA:[], spanB:[] },
   supertrend: { line:[], dir:[] },
   supertrendRenko: { line:[], dir:[] },
+  aiStRenko: { line:[], dir:[], adx:[] },
   reversalZones: { events:[], status:'idle', lastType:null, lastPrice:null, lastBar:null },
   breakout: { table:[], highPct:0, lowPct:0 },
   atr: [],
@@ -1221,6 +1269,7 @@ const Indicators = {
       this.computeSupertrend(c);
       this.computeSupertrendOnRenkoBricks(state.classicRenkoBricks);
     }
+    if (ind.aiSt) this.computeAiStOnRenkoBricks(state.classicRenkoBricks);
     if (ind.reversalZones) this.computeReversalZones(c);
     if (ind.breakoutStats) this.computeBreakoutStats(c);
     if (ind.sessionBreaks) this.computeSessionBreaks(state.classicRenkoBricks);
@@ -1353,15 +1402,16 @@ const Indicators = {
   // Generic Supertrend core — works on any bar-like array with .h/.l/.c (candles) or
   // synthetic h/l/c (Renko bricks), so each chart type gets a native, non-distorted line.
   // `source` picks the price used as the band basis: 'hl2' (classic) or 'close'.
-  supertrendCore(bars, period, mult, source){
+  supertrendCore(bars, period, mult, source, multArr){
     const n = bars.length;
     const atr = atrSeries(bars, period);
     const line = new Array(n).fill(null), dir = new Array(n).fill(1);
     let upperBand = null, lowerBand = null;
     for (let i=0;i<n;i++){
       const basis = source==='close' ? bars[i].c : (bars[i].h+bars[i].l)/2;
-      const basicUpper = basis + mult*atr[i];
-      const basicLower = basis - mult*atr[i];
+      const m = multArr ? multArr[i] : mult;
+      const basicUpper = basis + m*atr[i];
+      const basicLower = basis - m*atr[i];
       if (i===0){
         upperBand = basicUpper; lowerBand = basicLower; dir[i]=1; line[i]=lowerBand;
         continue;
@@ -1388,6 +1438,30 @@ const Indicators = {
     if (!bricks.length){ this.supertrendRenko = { line:[], dir:[] }; return; }
     const synth = bricks.map(b => ({ h: Math.max(b.o,b.c), l: Math.min(b.o,b.c), c: b.c }));
     this.supertrendRenko = this.supertrendCore(synth, state.settings.stPeriod, state.settings.stMult, state.settings.stSource);
+  },
+
+  // AI Renko Supertrend — runs on the SAME bricks as the Renko chart (so the brick size is whatever
+  // Renko Chart > Box Size is set to). ATR length + base factor are the user's own.
+  // Bands are built from the bricks (brick-based ATR). Two things come from the underlying time-based
+  // candles, because ATR/ADX measured on Renko bricks barely vary (every brick is the same size and
+  // always directional): (1) the adaptive factor = base x (candle ATR / its recent average, clamped
+  // 0.6..1.6), (2) the ADX that hides BUY/SELL labels while the market is choppy. Both are mapped to
+  // each brick by the brick's timestamp.
+  computeAiStOnRenkoBricks(bricks){
+    if (!bricks.length){ this.aiStRenko = { line:[], dir:[], adx:[] }; return; }
+    const S = state.settings, c = state.candles;
+    const period = Math.max(1, Math.round(S.aiPeriod) || 14), base = (S.aiMult > 0) ? S.aiMult : 3;
+    const synth = bricks.map(b => ({ h: Math.max(b.o,b.c), l: Math.min(b.o,b.c), c: b.c }));
+    let multArr, adx;
+    if (c.length > period + 2){
+      const cMult = adaptiveMultSeries(atrSeries(c, period), base, 50), cAdx = adxSeries(c, 14);
+      multArr = new Array(bricks.length); adx = new Array(bricks.length);
+      for (let i=0;i<bricks.length;i++){ const k = nearestCandleIndex(bricks[i].t); multArr[i] = cMult[k]; adx[i] = cAdx[k]; }
+    } else { // not enough candles yet — fall back to brick-based series
+      multArr = adaptiveMultSeries(atrSeries(synth, period), base, 50); adx = adxSeries(synth, 14);
+    }
+    const core = this.supertrendCore(synth, period, base, 'close', multArr);
+    this.aiStRenko = { line: core.line, dir: core.dir, adx };
   },
 
   // ---- Reversal Entry Zones engine — exact port of the confirmed-pivot algorithm.
@@ -1841,6 +1915,7 @@ const Render = {
       if (state.renkoOverlay) this.drawPriceLineOnRenko(ctx, visible, startIdx, xToPx, yToPx);
       if (state.indicators.emaOn) Overlays.drawEMAOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) Overlays.drawSupertrendOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
+      if (state.indicators.aiSt) Overlays.drawAiStOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.zlema) Overlays.drawZlemaOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.reversalZones) Overlays.drawReversalZonesOnRenko(ctx, startIdx, endIdx, xToPx, yToPx);
     } else {
@@ -2352,6 +2427,58 @@ const Overlays = {
     ctx.setLineDash([]);
   },
 
+  // ---- AI Renko Supertrend: cloud (line <-> brick close), adaptive line, Bull!/Bear labels ----
+  drawAiStOnRenko(ctx, bricks, startIdx, endIdx, xToPx, yToPx){
+    const { line, dir, adx } = Indicators.aiStRenko;
+    const S = state.settings;
+    if (!line.length) return;
+    const hexA = (hex, a)=>{ const m = /^#?([0-9a-f]{6})$/i.exec(hex||''); if (!m) return hex; const n = parseInt(m[1],16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; };
+    // cloud: one polygon per same-direction run, between the Supertrend line and the brick close ("price ref")
+    if (S.aiCloudOn){
+      let i = startIdx;
+      while (i <= endIdx){
+        if (line[i] == null || !bricks[i-startIdx]){ i++; continue; }
+        const d = dir[i]; let j = i;
+        while (j+1 <= endIdx && line[j+1] != null && bricks[j+1-startIdx] && dir[j+1] === d) j++;
+        ctx.beginPath();
+        for (let k=i;k<=j;k++){ const x = xToPx(k), y = yToPx(line[k]); if (k===i) ctx.moveTo(x,y); else ctx.lineTo(x,y); }
+        for (let k=j;k>=i;k--){ ctx.lineTo(xToPx(k), yToPx(bricks[k-startIdx].c)); }
+        ctx.closePath();
+        ctx.fillStyle = hexA(d===1 ? S.aiBull : S.aiBear, 0.18); ctx.fill();
+        i = j+1;
+      }
+    }
+    // line
+    ctx.lineWidth = S.aiLineWidth || 2; ctx.setLineDash([]);
+    let prevX=null, prevY=null;
+    const useAdx = S.aiAdxOn;
+    for (let i=startIdx;i<=endIdx;i++){
+      if (line[i]==null) continue;
+      const b = bricks[i-startIdx];
+      const x = xToPx(i), y = yToPx(line[i]);
+      if (prevX!=null && dir[i]===dir[i-1]){
+        ctx.strokeStyle = dir[i]===1 ? S.aiBull : S.aiBear;
+        ctx.beginPath(); ctx.moveTo(prevX,prevY); ctx.lineTo(x,y); ctx.stroke();
+      }
+      prevX=x; prevY=y;
+      // label at each flip — hidden while ADX says the market is choppy
+      if (i>0 && dir[i]!==dir[i-1] && b){
+        if (useAdx && !(adx[i] != null && adx[i] >= S.aiAdxThr)) continue;
+        const bull = dir[i]===1;
+        const txt = bull ? 'Bull!' : 'Bear';
+        ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = ctx.measureText(txt).width + 8, h = 14;
+        const cy = bull ? yToPx(Math.min(b.o,b.c)) + 18 : yToPx(Math.max(b.o,b.c)) - 18;
+        ctx.fillStyle = bull ? S.aiBull : S.aiBear;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x - w/2, cy - h/2, w, h, 3); else ctx.rect(x - w/2, cy - h/2, w, h);
+        ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(txt, x, cy+0.5);
+        ctx.textBaseline = 'alphabetic';
+      }
+    }
+  },
+
   // ---- Reversal Zones — core box + outer box + glow/solid center line at the pivot,
   // extending `levelExtend` bars to the right. Exact sizing from the Pine source.
   drawReversalZones(ctx, startIdx, endIdx, xToPx, yToPx){
@@ -2747,7 +2874,7 @@ function bindUI(){
     Render.draw();
   };
   document.addEventListener('click', ()=>{ indicatorDropdown.classList.add('hidden'); drawDropdown.classList.add('hidden'); });
-  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnSessionBreaks:'sessionBreaks' };
+  const toggleMap = { btnST:'supertrend', btnAiST:'aiSt', btnEMA:'emaOn', btnSessionBreaks:'sessionBreaks' };
   Object.entries(toggleMap).forEach(([btnId,key])=>{
     const btn = document.getElementById(btnId);
     if (!btn) return;
@@ -2811,6 +2938,7 @@ function bindUI(){
     rlMode:'rlMode', rlSize:'rlSize',
     boxAtrPeriod:'boxAtrPeriod', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
+    aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle'
   };
   Object.entries(settingsInputs).forEach(([elId,key])=>{
@@ -2839,6 +2967,16 @@ function bindUI(){
       Indicators.recompute();
       Render.draw();
     };
+  });
+
+  // ---- AI Renko Supertrend checkboxes + colors ----
+  [['aiAdxOn','aiAdxOn'],['aiCloudOn','aiCloudOn']].forEach(([elId,key])=>{
+    const el = document.getElementById(elId);
+    if (el) el.onchange = ()=>{ state.settings[key] = el.checked; saveLayout(); Indicators.recompute(); Render.draw(); };
+  });
+  [['aiBullColor','aiBull'],['aiBearColor','aiBear']].forEach(([elId,key])=>{
+    const el = document.getElementById(elId);
+    if (el) el.oninput = ()=>{ state.settings[key] = el.value; saveLayout(); Render.draw(); };
   });
 
   // ---- EMA lines (up to 4, individually toggleable) ----
@@ -3160,11 +3298,13 @@ function syncUIFromState(){
   document.getElementById('tfSelect').value = state.tf;
   document.getElementById('btnRenkoLine').classList.toggle('active', state.renkoOverlay);
   document.getElementById('btnST').classList.toggle('active', !!state.indicators.supertrend);
+  document.getElementById('btnAiST').classList.toggle('active', !!state.indicators.aiSt);
   document.getElementById('btnEMA').classList.toggle('active', !!state.indicators.emaOn);
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   const map = { renkoMode:'renkoMode', renkoSize:'renkoSize', rlMode:'rlMode', rlSize:'rlSize',
     boxAtrPeriod:'boxAtrPeriod', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
+    aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle' };
   Object.entries(map).forEach(([elId,key])=>{
     const el = document.getElementById(elId);
@@ -3181,6 +3321,10 @@ function syncUIFromState(){
   document.getElementById('colorEmaFillUp').value = state.settings.colors.emaFillUp;
   document.getElementById('colorEmaFillDown').value = state.settings.colors.emaFillDown;
   document.getElementById('emaZeroOn').checked = !!state.settings.emaZero;
+  document.getElementById('aiAdxOn').checked = state.settings.aiAdxOn !== false;
+  document.getElementById('aiCloudOn').checked = state.settings.aiCloudOn !== false;
+  document.getElementById('aiBullColor').value = state.settings.aiBull;
+  document.getElementById('aiBearColor').value = state.settings.aiBear;
   document.getElementById('emaFillOn').checked = !!state.settings.emaFillOn;
   document.getElementById('emaFillOpacity').value = state.settings.emaFillOpacity;
   document.getElementById('emaSignalOn').checked = state.settings.emaSignalOn !== false;
