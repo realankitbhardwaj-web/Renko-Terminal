@@ -258,7 +258,6 @@ canvas{display:block; touch-action:none;}
     <div class="row">Base Factor <input type="number" id="aiMult" value="3" step="0.1" min="0.1"></div>
     <div class="row">Choppy Filter (ADX) <input type="checkbox" id="aiAdxOn" checked></div>
     <div class="row">ADX Threshold <input type="number" id="aiAdxThr" value="15" min="0" step="1"></div>
-    <div class="row">Cloud <input type="checkbox" id="aiCloudOn" checked></div>
     <div class="row">Line Thickness <input type="number" id="aiLineWidth" value="2" step="0.2" min="0.5" max="6"></div>
     <div class="row">Bull Color <input type="color" id="aiBullColor" value="#0a8f3c"></div>
     <div class="row">Bear Color <input type="color" id="aiBearColor" value="#e11d2e"></div>
@@ -439,7 +438,7 @@ const state = {
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
     rzLevelExtend: 10,                                 // levelExtend — how many bars the core/outer boxes extend right
     stPeriod: 10, stMult: 3.0, stSource: 'close',       // classic Supertrend defaults
-    aiPeriod: 14, aiMult: 3.0, aiAdxOn: true, aiAdxThr: 15, aiCloudOn: true, aiLineWidth: 2, // AI Renko Supertrend (runs on the Renko chart's own bricks)
+    aiPeriod: 14, aiMult: 3.0, aiAdxOn: true, aiAdxThr: 15, aiLineWidth: 2, // AI Renko Supertrend (runs on the Renko chart's own bricks)
     aiBull: '#0a8f3c', aiBear: '#e11d2e',
     boLookback: 20, boSample: 200,
     colors: { up: '#089981', down: '#f23645', renkoLine: '#2962ff', renkoLineDown: '#ff9800', emaFillUp: '#089981', emaFillDown: '#f23645', emaBuy: '#089981', emaSell: '#f23645', drawLine: '#f5a623', sessionBreak: '#787b86' }, // user-customizable chart colors
@@ -2427,27 +2426,11 @@ const Overlays = {
     ctx.setLineDash([]);
   },
 
-  // ---- AI Renko Supertrend: cloud (line <-> brick close), adaptive line, Bull!/Bear labels ----
+  // ---- AI Renko Supertrend: adaptive line + BUY arrow under the brick / SELL arrow above the brick ----
   drawAiStOnRenko(ctx, bricks, startIdx, endIdx, xToPx, yToPx){
     const { line, dir, adx } = Indicators.aiStRenko;
     const S = state.settings;
     if (!line.length) return;
-    const hexA = (hex, a)=>{ const m = /^#?([0-9a-f]{6})$/i.exec(hex||''); if (!m) return hex; const n = parseInt(m[1],16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; };
-    // cloud: one polygon per same-direction run, between the Supertrend line and the brick close ("price ref")
-    if (S.aiCloudOn){
-      let i = startIdx;
-      while (i <= endIdx){
-        if (line[i] == null || !bricks[i-startIdx]){ i++; continue; }
-        const d = dir[i]; let j = i;
-        while (j+1 <= endIdx && line[j+1] != null && bricks[j+1-startIdx] && dir[j+1] === d) j++;
-        ctx.beginPath();
-        for (let k=i;k<=j;k++){ const x = xToPx(k), y = yToPx(line[k]); if (k===i) ctx.moveTo(x,y); else ctx.lineTo(x,y); }
-        for (let k=j;k>=i;k--){ ctx.lineTo(xToPx(k), yToPx(bricks[k-startIdx].c)); }
-        ctx.closePath();
-        ctx.fillStyle = hexA(d===1 ? S.aiBull : S.aiBear, 0.18); ctx.fill();
-        i = j+1;
-      }
-    }
     // line
     ctx.lineWidth = S.aiLineWidth || 2; ctx.setLineDash([]);
     let prevX=null, prevY=null;
@@ -2461,20 +2444,20 @@ const Overlays = {
         ctx.beginPath(); ctx.moveTo(prevX,prevY); ctx.lineTo(x,y); ctx.stroke();
       }
       prevX=x; prevY=y;
-      // label at each flip — hidden while ADX says the market is choppy
+      // arrow at each flip — hidden while ADX says the market is choppy.
+      // BUY: up-arrow below the flip brick. SELL: down-arrow above the flip brick.
       if (i>0 && dir[i]!==dir[i-1] && b){
         if (useAdx && !(adx[i] != null && adx[i] >= S.aiAdxThr)) continue;
         const bull = dir[i]===1;
-        const txt = bull ? 'Bull!' : 'Bear';
-        ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const w = ctx.measureText(txt).width + 8, h = 14;
-        const cy = bull ? yToPx(Math.min(b.o,b.c)) + 18 : yToPx(Math.max(b.o,b.c)) - 18;
         ctx.fillStyle = bull ? S.aiBull : S.aiBear;
+        const tip = bull ? yToPx(Math.min(b.o,b.c)) + 5 : yToPx(Math.max(b.o,b.c)) - 5; // arrow tip touches just outside the brick
+        const sgn = bull ? 1 : -1; // +1 = arrow points up (body extends downward), -1 = points down (body extends upward)
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x - w/2, cy - h/2, w, h, 3); else ctx.rect(x - w/2, cy - h/2, w, h);
-        ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.fillText(txt, x, cy+0.5);
-        ctx.textBaseline = 'alphabetic';
+        ctx.moveTo(x, tip);
+        ctx.lineTo(x - 7, tip + sgn*10);
+        ctx.lineTo(x + 7, tip + sgn*10);
+        ctx.closePath(); ctx.fill();
+        ctx.fillRect(x - 2.5, bull ? tip + 10 : tip - 22, 5, 12); // stem
       }
     }
   },
@@ -2970,7 +2953,7 @@ function bindUI(){
   });
 
   // ---- AI Renko Supertrend checkboxes + colors ----
-  [['aiAdxOn','aiAdxOn'],['aiCloudOn','aiCloudOn']].forEach(([elId,key])=>{
+  [['aiAdxOn','aiAdxOn']].forEach(([elId,key])=>{
     const el = document.getElementById(elId);
     if (el) el.onchange = ()=>{ state.settings[key] = el.checked; saveLayout(); Indicators.recompute(); Render.draw(); };
   });
@@ -3322,7 +3305,6 @@ function syncUIFromState(){
   document.getElementById('colorEmaFillDown').value = state.settings.colors.emaFillDown;
   document.getElementById('emaZeroOn').checked = !!state.settings.emaZero;
   document.getElementById('aiAdxOn').checked = state.settings.aiAdxOn !== false;
-  document.getElementById('aiCloudOn').checked = state.settings.aiCloudOn !== false;
   document.getElementById('aiBullColor').value = state.settings.aiBull;
   document.getElementById('aiBearColor').value = state.settings.aiBear;
   document.getElementById('emaFillOn').checked = !!state.settings.emaFillOn;
