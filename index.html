@@ -200,7 +200,6 @@ canvas{display:block; touch-action:none;}
       <div id="indicatorDropdown" class="dropdown-panel hidden">
         <button class="chip-btn active" id="btnST">Supertrend</button>
         <button class="chip-btn" id="btnAiST">AI Renko Supertrend</button>
-        <button class="chip-btn" id="btnRenkoLine">Renko Line</button>
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnSessionBreaks">Session Breaks</button>
       </div>
@@ -229,17 +228,18 @@ canvas{display:block; touch-action:none;}
     <div class="row">Broker price now <input type="number" id="brokerNow" placeholder="Ultima price" step="0.01"> <button class="chip-btn" id="btnSetOffset">Set</button></div>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Pick the Binance symbol (e.g. XAUUSDT.P), type the broker (Ultima MT5) price you see right now and tap Set. The whole chart (history + live ticks) shifts onto that price. Offset suits gold/silver; Ratio suits crypto (BTC/ETH/SOL). The gap is not constant — re-set it now and then. Saved per symbol.</div>
 
-    <h4>Renko Line (overlay indicator)</h4>
+    <div style="display:none">
     <div class="row">Mode
       <select id="rlMode"><option value="pct">Percentage %</option><option value="fixed">Fixed Points</option></select>
     </div>
     <div class="row">Box Size <input type="number" id="rlSize" value="0.1" step="0.01"></div>
+    </div>
 
     <h4>Auto Box Sizing (ATR-daily)</h4>
     <div class="row">ATR Period <input type="number" id="boxAtrPeriod" value="5" min="1" step="1"></div>
     <div class="row">Brick Divisor <input type="number" id="boxDivisor" value="36" min="1" step="1"></div>
-    <div class="row">Line Divisor <input type="number" id="rlDivisor" value="12" min="1" step="1"></div>
-    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Renko brick size = ATR(period) on the 1-day chart ÷ Brick Divisor. Renko Line size = same ATR ÷ Line Divisor (smaller divisor = slower, wider line). Only applies while box size hasn't been manually edited above.</div>
+    <div class="row" style="display:none">Line Divisor <input type="number" id="rlDivisor" value="12" min="1" step="1"></div>
+    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Renko brick size = ATR(period) on the 1-day chart ÷ Brick Divisor. Only applies while box size hasn't been manually edited above.</div>
 
     <h4>Supertrend</h4>
     <div class="row">Source
@@ -253,8 +253,9 @@ canvas{display:block; touch-action:none;}
     </div>
 
     <h4>AI Renko Supertrend</h4>
-    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Brick size: either the Renko chart's own bricks (Box Size at the top) or bricks of the Renko Line's Box Size (pick below). ATR length and base factor are yours; the factor adapts to volatility. Turn it on from the 📊 Indicators menu. Works on the Renko chart only.</div>
-    <div class="row">Brick size source <select id="aiBrickSrc"><option value="chart">Renko chart (Box Size)</option><option value="line">Renko Line size</option></select></div>
+    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Brick size: either the Renko chart's own bricks (Box Size at the top) or your own Manual Box Size in price points (e.g. 5 for gold; 0 = use the chart's). ATR length and base factor are yours; the factor adapts to volatility. Turn it on from the 📊 Indicators menu. Works on the Renko chart only.</div>
+    <div class="row">Brick size source <select id="aiBrickSrc"><option value="chart">Renko chart (Box Size)</option><option value="manual">Manual box size</option></select></div>
+    <div class="row">Manual Box Size (points) <input type="number" id="aiBoxManual" value="0" min="0" step="0.01"></div>
     <div class="row">ATR Length <input type="number" id="aiPeriod" value="14" min="1" step="1"></div>
     <div class="row">Base Factor <input type="number" id="aiMult" value="3" step="0.1" min="0.1"></div>
     <div class="row">Choppy Filter (ADX) <input type="checkbox" id="aiAdxOn" checked></div>
@@ -306,12 +307,14 @@ canvas{display:block; touch-action:none;}
     <div class="row">Dark Mode <input type="checkbox" id="darkModeToggle"></div>
     <div class="row">Up Color <input type="color" id="colorUp" value="#089981"></div>
     <div class="row">Down Color <input type="color" id="colorDown" value="#f23645"></div>
-    <div class="row">Renko Line Up Color (brick closes up) <input type="color" id="colorRenkoLine" value="#2962ff"></div>
-    <div class="row">Renko Line Down Color (brick closes down) <input type="color" id="colorRenkoLineDown" value="#ff9800"></div>
+    <div class="row" style="display:none">Renko Line Up Color <input type="color" id="colorRenkoLine" value="#2962ff"></div>
+    <div class="row" style="display:none">Renko Line Down Color <input type="color" id="colorRenkoLineDown" value="#ff9800"></div>
     <div class="row">Drawing Line Color (H/V lines) <input type="color" id="colorDrawLine" value="#f5a623"></div>
+    <div style="display:none">
     <div class="row">Renko Line Thickness <input type="number" id="lineWidth" value="1.6" step="0.2" min="0.5" max="6"></div>
     <div class="row">Renko Line Style
       <select id="lineStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
+    </div>
     </div>
     <button class="chip-btn" id="btnResetColors" style="width:100%; margin-top:4px;">Reset Colors</button>
   </div>
@@ -389,7 +392,7 @@ const state = {
   tf: '1m',
   baseInterval: '1m',      // native binance interval used as aggregation source
   chartType: 'renko',      // renko-only build — candlestick view removed per request
-  renkoOverlay: false, // now controlled via the "Renko Line" indicator toggle, default off
+  renkoOverlay: false, // Renko Line indicator was removed from the UI — stays false
   baseCandles: [],         // raw native-interval candles from Binance
   candles: [],             // aggregated target-timeframe candles (OHLCV)
   renkoBricks: [],         // Pine-exact renko_level bricks (used for the "Renko Line" overlay)
@@ -439,7 +442,7 @@ const state = {
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
     rzLevelExtend: 10,                                 // levelExtend — how many bars the core/outer boxes extend right
     stPeriod: 10, stMult: 3.0, stSource: 'close',       // classic Supertrend defaults
-    aiPeriod: 14, aiMult: 3.0, aiBrickSrc: 'chart', aiAdxOn: true, aiAdxThr: 15, aiLineWidth: 2, // AI Renko Supertrend (runs on the Renko chart's own bricks)
+    aiPeriod: 14, aiMult: 3.0, aiBrickSrc: 'chart', aiBoxManual: 0, aiAdxOn: true, aiAdxThr: 15, aiLineWidth: 2, // AI Renko Supertrend (runs on the Renko chart's own bricks)
     aiBull: '#0a8f3c', aiBear: '#e11d2e',
     boLookback: 20, boSample: 200,
     colors: { up: '#089981', down: '#f23645', renkoLine: '#2962ff', renkoLineDown: '#ff9800', emaFillUp: '#089981', emaFillDown: '#f23645', emaBuy: '#089981', emaSell: '#f23645', drawLine: '#f5a623', sessionBreak: '#787b86' }, // user-customizable chart colors
@@ -1191,7 +1194,7 @@ function adaptiveMultSeries(atr, base, look){
 }
 // Classic Renko (same rules as ClassicRenko: 1 box to continue, 2 boxes to reverse) built from candle closes
 // with its own box size — used when the AI Renko Supertrend should run on bricks of a different size
-// than the Renko chart (e.g. the Renko Line's size).
+// than the Renko chart (the AI Renko Supertrend's Manual Box Size).
 // Bar-like objects (h/l/c) for ATR on Renko bricks, TradingView-style: a brick that REVERSES direction is
 // drawn from the previous brick's open, so its true range is 2 boxes (continuation bricks: 1 box).
 // Without this every brick has the same range, ATR always equals the brick size and the ATR Length input
@@ -1478,8 +1481,8 @@ const Indicators = {
 
   // AI Renko Supertrend. ATR length + base factor are the user's own. Brick source (setting aiBrickSrc):
   //  'chart' = the Renko chart's own bricks (Renko Chart > Box Size);
-  //  'line'  = classic Renko simulated from the candles with the Renko Line's box size (Renko Line > Box Size),
-  //            then mapped back onto the chart's bricks by time (line stays flat between big bricks).
+  //  'manual' = classic Renko simulated from the candles with the user's own Manual Box Size (points),
+  //            then mapped back onto the chart's bricks by time (line stays flat between its own bricks).
   // Bands come from those bricks (brick-based ATR). The adaptive factor (base x candle ATR / its recent
   // average, clamped 0.6..1.6) and the ADX that hides arrows while choppy come from the time-based candles,
   // because ATR/ADX on Renko bricks barely vary (every brick is the same size and always directional).
@@ -1488,9 +1491,8 @@ const Indicators = {
     const S = state.settings, c = state.candles;
     const period = Math.max(1, Math.round(S.aiPeriod) || 14), base = (S.aiMult > 0) ? S.aiMult : 3;
     let src = bricks, mapBack = false;
-    if (S.aiBrickSrc === 'line' && c.length){
-      const box = S.rlMode === 'pct' ? c[0].c * (S.rlSize/100) : S.rlSize;
-      const sim = simClassicRenko(c, box);
+    if (S.aiBrickSrc === 'manual' && S.aiBoxManual > 0 && c.length){
+      const sim = simClassicRenko(c, S.aiBoxManual);
       if (sim.length > 2){ src = sim; mapBack = true; }
     }
     const synth = renkoAtrBars(src); // reversal bricks count as 2 boxes of range so ATR (and its Length) actually matters
@@ -2820,12 +2822,6 @@ function bindUI(){
     saveLayout();
     await loadSymbolAndTf();
   };
-  document.getElementById('btnRenkoLine').onclick = e=>{
-    state.renkoOverlay = !state.renkoOverlay;
-    e.target.classList.toggle('active', state.renkoOverlay);
-    saveLayout();
-    Render.draw();
-  };
   document.getElementById('btnFullscreen').onclick = ()=>{
     if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
     else document.exitFullscreen();
@@ -2974,7 +2970,7 @@ function bindUI(){
     rlMode:'rlMode', rlSize:'rlSize',
     boxAtrPeriod:'boxAtrPeriod', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
-    aiBrickSrc:'aiBrickSrc', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
+    aiBrickSrc:'aiBrickSrc', aiBoxManual:'aiBoxManual', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle'
   };
   Object.entries(settingsInputs).forEach(([elId,key])=>{
@@ -3319,7 +3315,7 @@ function loadLayout(){
     }
     if (saved.tf) state.tf = saved.tf;
     // chartType intentionally not restored — this build is renko-only.
-    if (typeof saved.renkoOverlay==='boolean') state.renkoOverlay = saved.renkoOverlay;
+    state.renkoOverlay = false; // Renko Line indicator removed — never restore it from an old saved layout
     if (typeof saved.yZoom==='number') state.yZoom = saved.yZoom;
     if (saved.indicators){ const si = Object.assign({}, saved.indicators); delete si.superIchi; delete si.smc; delete si.alligator; delete si.fractals; Object.assign(state.indicators, si); }
     if (saved.settings) Object.assign(state.settings, saved.settings);
@@ -3332,15 +3328,15 @@ function syncUIFromState(){
   document.getElementById('symbolSelect').value = state.symbol;
   updateSymbolButton();
   document.getElementById('tfSelect').value = state.tf;
-  document.getElementById('btnRenkoLine').classList.toggle('active', state.renkoOverlay);
   document.getElementById('btnST').classList.toggle('active', !!state.indicators.supertrend);
   document.getElementById('btnAiST').classList.toggle('active', !!state.indicators.aiSt);
   document.getElementById('btnEMA').classList.toggle('active', !!state.indicators.emaOn);
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
+  if (state.settings.aiBrickSrc !== 'manual') state.settings.aiBrickSrc = 'chart'; // old saved 'line' option no longer exists
   const map = { renkoMode:'renkoMode', renkoSize:'renkoSize', rlMode:'rlMode', rlSize:'rlSize',
     boxAtrPeriod:'boxAtrPeriod', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
-    aiBrickSrc:'aiBrickSrc', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
+    aiBrickSrc:'aiBrickSrc', aiBoxManual:'aiBoxManual', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle' };
   Object.entries(map).forEach(([elId,key])=>{
     const el = document.getElementById(elId);
