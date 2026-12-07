@@ -176,6 +176,7 @@ canvas{display:block; touch-action:none;}
       <button class="chip-btn" id="btnDraw">✏️ Draw</button>
     </div>
     <select id="tfSelect"></select>
+    <button class="chip-btn" id="btnChartType" title="Switch between Renko bricks and candles">🧱 Renko</button>
     <div class="spacer"></div>
     <span id="status"><span class="led" id="ledDot"></span></span>
     <button class="chip-btn" id="btnSettings">⚙ Settings</button>
@@ -194,6 +195,7 @@ canvas{display:block; touch-action:none;}
       <div id="fsToolbar">
         <button class="fsBtn" id="fsDrawBtn" title="Draw">✏️</button>
         <button class="fsBtn" id="fsIndicatorsBtn" title="Indicators">📊</button>
+        <button class="fsBtn" id="fsChartTypeBtn" title="Switch Renko / Candles">🧱</button>
         <button class="fsBtn" id="fsSettingsBtn" title="Settings">⚙</button>
         <button class="fsBtn" id="fsToggleTopbar" title="Exit fullscreen">⛶</button>
       </div>
@@ -235,11 +237,15 @@ canvas{display:block; touch-action:none;}
     <div class="row">Box Size <input type="number" id="rlSize" value="0.1" step="0.01"></div>
     </div>
 
-    <h4>Auto Box Sizing (ATR-daily)</h4>
-    <div class="row">ATR Period <input type="number" id="boxAtrPeriod" value="5" min="1" step="1"></div>
+    <h4>Auto Box Sizing (ATR)</h4>
+    <div class="row">Gold/Silver/PAXG · ATR Period <input type="number" id="boxAtrMetal" value="5" min="1" step="1"></div>
+    <div class="row">Gold/Silver/PAXG · Timeframe (hours) <input type="number" id="boxHoursMetal" value="22" min="1" step="1"></div>
+    <div class="row">Other crypto · ATR Period <input type="number" id="boxAtrCrypto" value="7" min="1" step="1"></div>
+    <div class="row">Other crypto · Timeframe (hours) <input type="number" id="boxHoursCrypto" value="23" min="1" step="1"></div>
     <div class="row">Brick Divisor <input type="number" id="boxDivisor" value="36" min="1" step="1"></div>
     <div class="row" style="display:none">Line Divisor <input type="number" id="rlDivisor" value="12" min="1" step="1"></div>
-    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Renko brick size = ATR(period) on the 1-day chart ÷ Brick Divisor. Only applies while box size hasn't been manually edited above.</div>
+    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Renko brick size = ATR(period) on the N-hour timeframe ÷ Brick Divisor. XAUUSDT, XAGUSDT, PAXGUSDT (and XAUTUSDT) use the Gold/Silver/PAXG row, every other symbol uses the Other crypto row. N-hour bars are built from 1-hour candles on a fixed grid (hours since 1970-01-01 UTC), using only completed bars. Only applies while box size hasn't been manually edited above.</div>
+    <div id="boxSizeInfo" style="font-size:11px; color:var(--muted); padding:0 0 6px;"></div>
 
     <h4>Supertrend</h4>
     <div class="row">Source
@@ -253,7 +259,7 @@ canvas{display:block; touch-action:none;}
     </div>
 
     <h4>AI Renko Supertrend</h4>
-    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Brick size: either the Renko chart's own bricks (Box Size at the top) or your own Manual Box Size in price points (e.g. 5 for gold; 0 = use the chart's). ATR length and base factor are yours; the factor adapts to volatility. Turn it on from the 📊 Indicators menu. Works on the Renko chart only.</div>
+    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Brick size: either the Renko chart's own bricks (Box Size at the top) or your own Manual Box Size in price points (e.g. 5 for gold; 0 = use the chart's). ATR length and base factor are yours; the factor adapts to volatility. Turn it on from the 📊 Indicators menu. On the Renko chart it runs on bricks; on the candle chart (🧱/🕯 button in the toolbar) it runs directly on the candles with standard ATR and ADX.</div>
     <div class="row">Brick size source <select id="aiBrickSrc"><option value="chart">Renko chart (Box Size)</option><option value="manual">Manual box size</option></select></div>
     <div class="row">Manual Box Size (points) <input type="number" id="aiBoxManual" value="0" min="0" step="0.01"></div>
     <div class="row">ATR Length <input type="number" id="aiPeriod" value="14" min="1" step="1"></div>
@@ -391,7 +397,7 @@ const state = {
   symbol: 'BTCUSDT.P',
   tf: '1m',
   baseInterval: '1m',      // native binance interval used as aggregation source
-  chartType: 'renko',      // renko-only build — candlestick view removed per request
+  chartType: 'renko',      // 'renko' (default) or 'candle' — switch button in the toolbar
   renkoOverlay: false, // Renko Line indicator was removed from the UI — stays false
   baseCandles: [],         // raw native-interval candles from Binance
   candles: [],             // aggregated target-timeframe candles (OHLCV)
@@ -433,7 +439,8 @@ const state = {
     offsets: {}, ratios: {}, adjModes: {},                                       // per-symbol price offset (broker price − Binance price), e.g. {'XAUUSDT.P': 2.35}
     renkoMode: 'pct', renkoSize: 0.1,                 // Renko CHART (ClassicRenko) box size
     rlMode: 'pct', rlSize: 0.1,                        // Renko LINE overlay (RenkoEngine) box size — independent of the chart above
-    boxAtrPeriod: 7, boxDivisor: 46, rlDivisor: 12,                  // ATR-daily auto box-sizing: Renko Line = ATR(period)-daily, Renko brick = that / divisor
+    boxAtrMetal: 5, boxHoursMetal: 22, boxAtrCrypto: 7, boxHoursCrypto: 23, // auto box-sizing: Renko brick = ATR(period) on an N-hour timeframe / divisor
+    boxDivisor: 46, rlDivisor: 12,
     zlSource: 'hlc3', zlPeriod: 55,                    // period3 default 55
     emaFillOn: false, emaFillOpacity: 20,              // shaded area between EMA 1 and EMA 2
     emaSignalOn: true,                                 // BUY / SELL markers where EMA 1 crosses EMA 2
@@ -1287,6 +1294,7 @@ const Indicators = {
   supertrend: { line:[], dir:[] },
   supertrendRenko: { line:[], dir:[] },
   aiStRenko: { line:[], dir:[], adx:[] },
+  aiStCandle: { line:[], dir:[], adx:[] },
   reversalZones: { events:[], status:'idle', lastType:null, lastPrice:null, lastBar:null },
   breakout: { table:[], highPct:0, lowPct:0 },
   atr: [],
@@ -1308,7 +1316,7 @@ const Indicators = {
       this.computeSupertrend(c);
       this.computeSupertrendOnRenkoBricks(state.classicRenkoBricks);
     }
-    if (ind.aiSt) this.computeAiStOnRenkoBricks(state.classicRenkoBricks);
+    if (ind.aiSt){ this.computeAiStOnRenkoBricks(state.classicRenkoBricks); this.computeAiStOnCandles(c); }
     if (ind.reversalZones) this.computeReversalZones(c);
     if (ind.breakoutStats) this.computeBreakoutStats(c);
     if (ind.sessionBreaks) this.computeSessionBreaks(state.classicRenkoBricks);
@@ -1516,6 +1524,17 @@ const Indicators = {
     let first = null; for (let i=0;i<n;i++) if (dir[i] != null){ first = dir[i]; break; }
     for (let i=0;i<n;i++){ if (dir[i] == null) dir[i] = first == null ? 1 : first; else break; } // no fake flip before the first mapped brick
     this.aiStRenko = { line, dir, adx: adxOut };
+  },
+
+  // AI Supertrend on the real candles (candle chart). Plain Wilder ATR(Length) x Base Factor — the ATR already
+  // follows volatility, so no extra adaptive factor is applied (it would count volatility twice) — plus the
+  // standard Wilder ADX(14) for the choppy filter, both on the same candles that are drawn.
+  computeAiStOnCandles(c){
+    if (c.length < 3){ this.aiStCandle = { line:[], dir:[], adx:[] }; return; }
+    const S = state.settings;
+    const period = Math.max(1, Math.round(S.aiPeriod) || 14), base = (S.aiMult > 0) ? S.aiMult : 3;
+    const core = this.supertrendCore(c, period, base, 'close');
+    this.aiStCandle = { line: core.line, dir: core.dir, adx: adxSeries(c, 14) };
   },
 
   // ---- Reversal Entry Zones engine — exact port of the confirmed-pivot algorithm.
@@ -1979,6 +1998,7 @@ const Render = {
       if (state.renkoOverlay) this.drawRenkoOverlay(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.emaOn) Overlays.drawEMA(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) Overlays.drawSupertrend(ctx, startIdx, endIdx, xToPx, yToPx);
+      if (state.indicators.aiSt) Overlays.drawAiStOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx, Indicators.aiStCandle, true);
       if (state.indicators.zlema) Overlays.drawZlema(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.reversalZones) Overlays.drawReversalZones(ctx, startIdx, endIdx, xToPx, yToPx);
     }
@@ -2482,8 +2502,8 @@ const Overlays = {
   },
 
   // ---- AI Renko Supertrend: adaptive line + BUY arrow under the brick / SELL arrow above the brick ----
-  drawAiStOnRenko(ctx, bricks, startIdx, endIdx, xToPx, yToPx){
-    const { line, dir, adx } = Indicators.aiStRenko;
+  drawAiStOnRenko(ctx, bricks, startIdx, endIdx, xToPx, yToPx, data, isCandle){
+    const { line, dir, adx } = data || Indicators.aiStRenko;
     const S = state.settings;
     if (!line.length) return;
     // line
@@ -2505,7 +2525,8 @@ const Overlays = {
         if (useAdx && !(adx[i] != null && adx[i] >= S.aiAdxThr)) continue;
         const bull = dir[i]===1;
         ctx.fillStyle = bull ? S.aiBull : S.aiBear;
-        const tip = bull ? yToPx(Math.min(b.o,b.c)) + 5 : yToPx(Math.max(b.o,b.c)) - 5; // arrow tip touches just outside the brick
+        const lowP = isCandle ? b.l : Math.min(b.o,b.c), highP = isCandle ? b.h : Math.max(b.o,b.c);
+        const tip = bull ? yToPx(lowP) + 5 : yToPx(highP) - 5; // arrow tip touches just outside the brick / candle
         const sgn = bull ? 1 : -1; // +1 = arrow points up (body extends downward), -1 = points down (body extends upward)
         ctx.beginPath();
         ctx.moveTo(x, tip);
@@ -2857,6 +2878,27 @@ function bindUI(){
     drawDropdown.classList.add('hidden');
     openDropdownNear(e.currentTarget, indicatorDropdown);
   };
+  // Renko bricks <-> candles switch. On the candle chart the AI Supertrend (ATR + ADX) is calculated
+  // directly on the real candles, so no brick approximation is involved.
+  const syncChartTypeUI = ()=>{
+    const isR = state.chartType === 'renko';
+    const b1 = document.getElementById('btnChartType'), b2 = document.getElementById('fsChartTypeBtn');
+    if (b1) b1.textContent = isR ? '🧱 Renko' : '🕯 Candles';
+    if (b2) b2.textContent = isR ? '🧱' : '🕯';
+  };
+  window.__syncChartTypeUI = syncChartTypeUI;
+  const toggleChartType = ()=>{
+    state.chartType = state.chartType === 'renko' ? 'candle' : 'renko';
+    state.offsetBars = -RIGHT_GAP_BARS; state.yZoom = 1;
+    syncChartTypeUI();
+    Indicators.recompute();
+    Render.fitToView();
+    saveLayout();
+    Render.draw();
+  };
+  document.getElementById('btnChartType').onclick = toggleChartType;
+  document.getElementById('fsChartTypeBtn').onclick = toggleChartType;
+  syncChartTypeUI();
   document.getElementById('fsIndicatorsBtn').onclick = e=>{
     e.stopPropagation();
     drawDropdown.classList.add('hidden');
@@ -2968,7 +3010,7 @@ function bindUI(){
   const settingsInputs = {
     renkoMode:'renkoMode', renkoSize:'renkoSize',
     rlMode:'rlMode', rlSize:'rlSize',
-    boxAtrPeriod:'boxAtrPeriod', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
+    boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
     aiBrickSrc:'aiBrickSrc', aiBoxManual:'aiBoxManual', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle'
@@ -2979,7 +3021,7 @@ function bindUI(){
       const val = el.type==='number' ? parseFloat(el.value) : el.value;
       state.settings[key] = val;
       if (key==='renkoSize' || key==='rlSize') state.userSetRenkoSize = true; // manual edit — stop ATR-daily auto-sizing from overriding it
-      if (key==='boxAtrPeriod' || key==='boxDivisor' || key==='rlDivisor'){
+      if (key==='boxAtrMetal' || key==='boxHoursMetal' || key==='boxAtrCrypto' || key==='boxHoursCrypto' || key==='boxDivisor' || key==='rlDivisor'){
         // Changing the auto-sizing inputs themselves should recompute immediately, even if
         // a box size was previously manually edited — that's the whole point of this control.
         state.userSetRenkoSize = false;
@@ -3123,31 +3165,57 @@ async function fetchDailyCandles(displaySymbol, limit=40){
   return raw.map(k => ({ t:k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5] }));
 }
 
-// Box-size rule (per request): Renko Line box = ATR(period) computed on the 1-day timeframe
-// for the current ticker (i.e. Wilder ATR over the last N daily candles, in price points,
-// not %) — period is user-adjustable in Settings (default 5). The Renko brick box (the
-// actual Renko chart) is that same ATR value divided by a user-adjustable divisor (default
-// 36). Both are set as FIXED point sizes (not percentage) since ATR is already a price
-// value. Recomputed once per symbol (or whenever the ATR Period / Divisor setting itself
-// changes) — daily ATR doesn't change when just switching intraday timeframes — and
-// skipped entirely once the person manually edits a box size directly.
+// 1-hour candles (the source for building N-hour timeframes, which Binance doesn't publish)
+async function fetchHourCandles(displaySymbol, limit=1000){
+  const symbol = apiSymbol(displaySymbol);
+  const url = `${restBaseFor(displaySymbol)}${klinesPathFor(displaySymbol)}?symbol=${symbol}&interval=1h&limit=${limit}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('REST ' + res.status);
+  const raw = await res.json();
+  return raw.map(k => ({ t:k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5] }));
+}
+// Build N-hour candles from 1-hour candles on a fixed grid (hours since 1970-01-01 UTC). Only COMPLETED
+// N-hour bars are returned (the still-forming one and a first bar cut off by the fetch window are dropped),
+// so the box size only changes when an N-hour bar closes.
+function aggregateHourBlocks(hourly, hours, nowMs){
+  const ms = hours * 3600000, blocks = new Map();
+  for (const k of hourly){
+    const id = Math.floor(k.t / ms);
+    let b = blocks.get(id);
+    if (!b){ b = { t:id*ms, o:k.o, h:k.h, l:k.l, c:k.c, n:0 }; blocks.set(id, b); }
+    b.h = Math.max(b.h, k.h); b.l = Math.min(b.l, k.l); b.c = k.c; b.n++;
+  }
+  return [...blocks.values()].filter(b => b.n >= hours && b.t + ms <= nowMs).sort((x,y)=>x.t-y.t);
+}
+// Which sizing rule a symbol uses: gold / silver / PAXG (and XAUT, the gold token) vs. every other symbol
+function boxSizingRule(displaySymbol){
+  const S = state.settings;
+  const metal = /^(XAU|XAG|PAXG|XAUT)USDT/i.test(String(displaySymbol));
+  return metal
+    ? { group:'Gold/Silver/PAXG', period: Math.max(1, Math.round(S.boxAtrMetal)||5),  hours: Math.max(1, Math.round(S.boxHoursMetal)||22) }
+    : { group:'Crypto',           period: Math.max(1, Math.round(S.boxAtrCrypto)||7), hours: Math.max(1, Math.round(S.boxHoursCrypto)||23) };
+}
+
+// Box-size rule (per request): Renko brick = ATR(period) on an N-hour timeframe ÷ Brick Divisor.
+//   XAUUSDT / XAGUSDT / PAXGUSDT : ATR(5) on the 22-hour timeframe
+//   every other symbol           : ATR(7) on the 23-hour timeframe
+// (periods and hours are adjustable in Settings). The result is a FIXED point size. Recomputed once per
+// symbol (or when one of these inputs changes) and skipped once the person edits the box size manually.
 async function applyAtrRenkoSizing(){
-  const period = state.settings.boxAtrPeriod || 5;
-  const cacheKey = state.symbol + ':' + period;
-  if (state.lastAtrSymbol === cacheKey) return; // already computed for this symbol+period
+  const rule = boxSizingRule(state.symbol);
+  const cacheKey = [state.symbol, rule.period, rule.hours, state.settings.boxDivisor].join(':');
+  if (state.lastAtrSymbol === cacheKey) return; // already computed for this symbol + inputs
   if (state.userSetRenkoSize) { state.lastAtrSymbol = cacheKey; return; } // manual override — leave it alone
   try{
-    const daily = await fetchDailyCandles(state.symbol, Math.max(40, period*4));
-    if (daily.length < period+1) return; // not enough bars for a meaningful ATR
-    const atr = atrSeries(daily, period);
+    const need = (rule.period + 12) * rule.hours + rule.hours; // enough 1h candles for a stable ATR
+    const hourly = await fetchHourCandles(state.symbol, Math.min(1500, Math.max(300, need)));
+    const blocks = aggregateHourBlocks(hourly, rule.hours, Date.now());
+    if (blocks.length < rule.period + 1) return; // not enough bars for a meaningful ATR
+    const atr = atrSeries(blocks, rule.period);
     const atrVal = atr[atr.length-1];
     if (!atrVal || !isFinite(atrVal) || atrVal <= 0) return;
 
-    const rlSize = atrVal / (state.settings.rlDivisor || 12); // full-ATR box made the line jump once a day and sit far outside the visible range
     const brickSize = atrVal / (state.settings.boxDivisor || 36);
-
-    state.settings.rlMode = 'fixed';
-    state.settings.rlSize = +rlSize.toFixed(6);
     state.settings.renkoMode = 'fixed';
     state.settings.renkoSize = +brickSize.toFixed(6);
     state.lastAtrSymbol = cacheKey;
@@ -3155,10 +3223,10 @@ async function applyAtrRenkoSizing(){
 
     const renkoModeSel = document.getElementById('renkoMode'); if (renkoModeSel) renkoModeSel.value = 'fixed';
     const renkoSizeInp = document.getElementById('renkoSize'); if (renkoSizeInp) renkoSizeInp.value = state.settings.renkoSize;
-    const rlModeSel = document.getElementById('rlMode'); if (rlModeSel) rlModeSel.value = 'fixed';
-    const rlSizeInp = document.getElementById('rlSize'); if (rlSizeInp) rlSizeInp.value = state.settings.rlSize;
+    const info = document.getElementById('boxSizeInfo');
+    if (info) info.textContent = `${state.symbol}: ATR(${rule.period}) on ${rule.hours}h = ${atrVal.toFixed(4)} ÷ ${state.settings.boxDivisor||36} → box ${state.settings.renkoSize}`;
   } catch(e){
-    console.warn('ATR(5)-daily Renko sizing failed — keeping previous box size', e);
+    console.warn('ATR Renko sizing failed — keeping previous box size', e);
   }
 }
 
@@ -3314,7 +3382,7 @@ function loadLayout(){
       if (/^[A-Z0-9_]+\.P$/.test(sy)){ CFG.symbolMarket[sy] = 'futures'; state.symbol = sy; }
     }
     if (saved.tf) state.tf = saved.tf;
-    // chartType intentionally not restored — this build is renko-only.
+    if (saved.chartType === 'candle' || saved.chartType === 'renko') state.chartType = saved.chartType;
     state.renkoOverlay = false; // Renko Line indicator removed — never restore it from an old saved layout
     if (typeof saved.yZoom==='number') state.yZoom = saved.yZoom;
     if (saved.indicators){ const si = Object.assign({}, saved.indicators); delete si.superIchi; delete si.smc; delete si.alligator; delete si.fractals; Object.assign(state.indicators, si); }
@@ -3330,11 +3398,12 @@ function syncUIFromState(){
   document.getElementById('tfSelect').value = state.tf;
   document.getElementById('btnST').classList.toggle('active', !!state.indicators.supertrend);
   document.getElementById('btnAiST').classList.toggle('active', !!state.indicators.aiSt);
+  if (typeof window.__syncChartTypeUI === 'function') window.__syncChartTypeUI(); // keep the Renko/Candles button label in step with a restored layout
   document.getElementById('btnEMA').classList.toggle('active', !!state.indicators.emaOn);
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   if (state.settings.aiBrickSrc !== 'manual') state.settings.aiBrickSrc = 'chart'; // old saved 'line' option no longer exists
   const map = { renkoMode:'renkoMode', renkoSize:'renkoSize', rlMode:'rlMode', rlSize:'rlSize',
-    boxAtrPeriod:'boxAtrPeriod', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
+    boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
     aiBrickSrc:'aiBrickSrc', aiBoxManual:'aiBoxManual', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle' };
