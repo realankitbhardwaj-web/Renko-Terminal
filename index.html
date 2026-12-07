@@ -176,7 +176,6 @@ canvas{display:block; touch-action:none;}
       <button class="chip-btn" id="btnDraw">✏️ Draw</button>
     </div>
     <select id="tfSelect"></select>
-    <button class="chip-btn" id="btnChartType" title="Switch between Renko bricks and candles">🧱 Renko</button>
     <div class="spacer"></div>
     <span id="status"><span class="led" id="ledDot"></span></span>
     <button class="chip-btn" id="btnSettings">⚙ Settings</button>
@@ -195,7 +194,6 @@ canvas{display:block; touch-action:none;}
       <div id="fsToolbar">
         <button class="fsBtn" id="fsDrawBtn" title="Draw">✏️</button>
         <button class="fsBtn" id="fsIndicatorsBtn" title="Indicators">📊</button>
-        <button class="fsBtn" id="fsChartTypeBtn" title="Switch Renko / Candles">🧱</button>
         <button class="fsBtn" id="fsSettingsBtn" title="Settings">⚙</button>
         <button class="fsBtn" id="fsToggleTopbar" title="Exit fullscreen">⛶</button>
       </div>
@@ -259,11 +257,13 @@ canvas{display:block; touch-action:none;}
     </div>
 
     <h4>AI Renko Supertrend</h4>
-    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Brick size: either the Renko chart's own bricks (Box Size at the top) or your own Manual Box Size in price points (e.g. 5 for gold; 0 = use the chart's). ATR length and base factor are yours; the factor adapts to volatility. Turn it on from the 📊 Indicators menu. On the Renko chart it runs on bricks; on the candle chart (🧱/🕯 button in the toolbar) it runs directly on the candles with standard ATR and ADX.</div>
+    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Brick size: either the Renko chart's own bricks (Box Size at the top) or your own Manual Box Size in price points (e.g. 5 for gold; 0 = use the chart's). ATR length and base factor are yours; the factor adapts to volatility. Turn it on from the 📊 Indicators menu. Works on the Renko chart only.</div>
     <div class="row">Brick size source <select id="aiBrickSrc"><option value="chart">Renko chart (Box Size)</option><option value="manual">Manual box size</option></select></div>
     <div class="row">Manual Box Size (points) <input type="number" id="aiBoxManual" value="0" min="0" step="0.01"></div>
     <div class="row">ATR Length <input type="number" id="aiPeriod" value="14" min="1" step="1"></div>
+    <div class="row">Volatility timeframe (min, 0 = bricks) <input type="number" id="aiAtrMin" value="30" min="0" step="1"></div>
     <div class="row">Base Factor <input type="number" id="aiMult" value="3" step="0.1" min="0.1"></div>
+    <div class="row">Adaptive Strength (0 = fixed band) <input type="number" id="aiAdapt" value="1" step="0.1" min="0" max="3"></div>
     <div class="row">Choppy Filter (ADX) <input type="checkbox" id="aiAdxOn" checked></div>
     <div class="row">ADX Threshold <input type="number" id="aiAdxThr" value="15" min="0" step="1"></div>
     <div class="row">Line Thickness <input type="number" id="aiLineWidth" value="2" step="0.2" min="0.5" max="6"></div>
@@ -397,7 +397,7 @@ const state = {
   symbol: 'BTCUSDT.P',
   tf: '1m',
   baseInterval: '1m',      // native binance interval used as aggregation source
-  chartType: 'renko',      // 'renko' (default) or 'candle' — switch button in the toolbar
+  chartType: 'renko',      // renko-only build — candlestick view removed per request
   renkoOverlay: false, // Renko Line indicator was removed from the UI — stays false
   baseCandles: [],         // raw native-interval candles from Binance
   candles: [],             // aggregated target-timeframe candles (OHLCV)
@@ -449,7 +449,7 @@ const state = {
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
     rzLevelExtend: 10,                                 // levelExtend — how many bars the core/outer boxes extend right
     stPeriod: 10, stMult: 3.0, stSource: 'close',       // classic Supertrend defaults
-    aiPeriod: 14, aiMult: 3.0, aiBrickSrc: 'chart', aiBoxManual: 0, aiAdxOn: true, aiAdxThr: 15, aiLineWidth: 2, // AI Renko Supertrend (runs on the Renko chart's own bricks)
+    aiPeriod: 14, aiMult: 3.0, aiBrickSrc: 'chart', aiBoxManual: 0, aiAdapt: 1, aiAtrMin: 30, aiAtrMinV: 2, aiAdxOn: true, aiAdxThr: 15, aiLineWidth: 2, // AI Renko Supertrend (runs on the Renko chart's own bricks)
     aiBull: '#0a8f3c', aiBear: '#e11d2e',
     boLookback: 20, boSample: 200,
     colors: { up: '#089981', down: '#f23645', renkoLine: '#2962ff', renkoLineDown: '#ff9800', emaFillUp: '#089981', emaFillDown: '#f23645', emaBuy: '#089981', emaSell: '#f23645', drawLine: '#f5a623', sessionBreak: '#787b86' }, // user-customizable chart colors
@@ -1235,6 +1235,36 @@ function simClassicRenko(candles, box){
   }
   return out;
 }
+// Volatility-adaptive factor for the AI Renko Supertrend: base x (fast ATR / slow ATR)^strength, clamped 0.4..2.5.
+// fast = ATR(period), slow = ATR(period x 5) on the same candles, so the ratio is >1 when volatility is picking up
+// and <1 when it is calming down — the band (and so the line's distance from the bricks) visibly breathes.
+// (Comparing ATR with a short average of ITSELF barely moved it, because ATR is already smoothed.)
+function volAdaptiveMult(bars, period, base, strength){
+  const fast = atrSeries(bars, period), slow = atrSeries(bars, Math.max(period+1, period*5));
+  const st = (strength >= 0) ? strength : 1;
+  return fast.map((f, i) => {
+    const sl = slow[i];
+    if (f == null || sl == null || !(sl > 0)) return base;
+    return base * Math.min(2.5, Math.max(0.4, Math.pow(f/sl, st)));
+  });
+}
+// Roll candles up into bigger ones (bucket = floor(t / ms)). Used so the AI Supertrend can read volatility
+// (ATR / ADX) on e.g. 5-minute candles even while the chart itself runs on 1-second candles.
+function aggregateCandles(c, ms){
+  const out = []; let cur = null, id = null;
+  for (const k of c){
+    const b = Math.floor(k.t / ms);
+    if (b !== id){ id = b; cur = { t:b*ms, o:k.o, h:k.h, l:k.l, c:k.c }; out.push(cur); }
+    else { if (k.h > cur.h) cur.h = k.h; if (k.l < cur.l) cur.l = k.l; cur.c = k.c; }
+  }
+  return out;
+}
+// index of the last bar with bar.t <= t (0 if none)
+function barIndexAt(arr, t){
+  let lo = 0, hi = arr.length-1, ans = 0;
+  while (lo <= hi){ const mid = (lo+hi) >> 1; if (arr[mid].t <= t){ ans = mid; lo = mid+1; } else hi = mid-1; }
+  return ans;
+}
 function emaSeries(values, period){
   const out = new Array(values.length).fill(null);
   const alpha = 2/(period+1);
@@ -1294,7 +1324,6 @@ const Indicators = {
   supertrend: { line:[], dir:[] },
   supertrendRenko: { line:[], dir:[] },
   aiStRenko: { line:[], dir:[], adx:[] },
-  aiStCandle: { line:[], dir:[], adx:[] },
   reversalZones: { events:[], status:'idle', lastType:null, lastPrice:null, lastBar:null },
   breakout: { table:[], highPct:0, lowPct:0 },
   atr: [],
@@ -1316,7 +1345,7 @@ const Indicators = {
       this.computeSupertrend(c);
       this.computeSupertrendOnRenkoBricks(state.classicRenkoBricks);
     }
-    if (ind.aiSt){ this.computeAiStOnRenkoBricks(state.classicRenkoBricks); this.computeAiStOnCandles(c); }
+    if (ind.aiSt) this.computeAiStOnRenkoBricks(state.classicRenkoBricks);
     if (ind.reversalZones) this.computeReversalZones(c);
     if (ind.breakoutStats) this.computeBreakoutStats(c);
     if (ind.sessionBreaks) this.computeSessionBreaks(state.classicRenkoBricks);
@@ -1449,9 +1478,9 @@ const Indicators = {
   // Generic Supertrend core — works on any bar-like array with .h/.l/.c (candles) or
   // synthetic h/l/c (Renko bricks), so each chart type gets a native, non-distorted line.
   // `source` picks the price used as the band basis: 'hl2' (classic) or 'close'.
-  supertrendCore(bars, period, mult, source, multArr){
+  supertrendCore(bars, period, mult, source, multArr, atrArr){
     const n = bars.length;
-    const atr = atrSeries(bars, period);
+    const atr = atrArr || atrSeries(bars, period);
     const line = new Array(n).fill(null), dir = new Array(n).fill(1);
     let upperBand = null, lowerBand = null;
     for (let i=0;i<n;i++){
@@ -1491,8 +1520,7 @@ const Indicators = {
   //  'chart' = the Renko chart's own bricks (Renko Chart > Box Size);
   //  'manual' = classic Renko simulated from the candles with the user's own Manual Box Size (points),
   //            then mapped back onto the chart's bricks by time (line stays flat between its own bricks).
-  // Bands come from those bricks (brick-based ATR). The adaptive factor (base x candle ATR / its recent
-  // average, clamped 0.6..1.6) and the ADX that hides arrows while choppy come from the time-based candles,
+  // Bands come from those bricks (brick-based ATR). The adaptive factor (base x (fast candle ATR / slow candle ATR)^strength, clamped 0.4..2.5) and the ADX that hides arrows while choppy come from the time-based candles,
   // because ATR/ADX on Renko bricks barely vary (every brick is the same size and always directional).
   computeAiStOnRenkoBricks(bricks){
     if (!bricks.length){ this.aiStRenko = { line:[], dir:[], adx:[] }; return; }
@@ -1504,15 +1532,29 @@ const Indicators = {
       if (sim.length > 2){ src = sim; mapBack = true; }
     }
     const synth = renkoAtrBars(src); // reversal bricks count as 2 boxes of range so ATR (and its Length) actually matters
-    let multArr, adx;
-    if (c.length > period + 2){
-      const cMult = adaptiveMultSeries(atrSeries(c, period), base, 50), cAdx = adxSeries(c, 14);
+    let multArr, adx, atrArr = null;
+    // Volatility timeframe: ATR (band width), the adaptive factor and ADX are read on N-minute candles
+    // (setting aiAtrMin, default 30) in real price units — so the line sits close to the bricks when the market
+    // is calm and far from them when it is volatile, whatever the brick size. 0 = old behaviour (brick-based ATR).
+    const vms = Math.max(0, +S.aiAtrMin || 0) * 60000;
+    let vc = null;
+    if (vms > 0 && c.length > 2){
+      const tfMs = (CFG.tfMs && CFG.tfMs[state.tf]) || 0;
+      const cand = tfMs >= vms ? c : aggregateCandles(c, vms); // chart already slower than N min -> use it as is
+      if (cand.length > period + 2) vc = cand;
+    }
+    if (vc){
+      const vAtr = atrSeries(vc, period), vMult = volAdaptiveMult(vc, period, base, S.aiAdapt), vAdx = adxSeries(vc, 14);
+      multArr = new Array(src.length); adx = new Array(src.length); atrArr = new Array(src.length);
+      for (let i=0;i<src.length;i++){ const k = barIndexAt(vc, src[i].t); atrArr[i] = vAtr[k]; multArr[i] = vMult[k]; adx[i] = vAdx[k]; }
+    } else if (c.length > period + 2){
+      const cMult = volAdaptiveMult(c, period, base, S.aiAdapt), cAdx = adxSeries(c, 14);
       multArr = new Array(src.length); adx = new Array(src.length);
       for (let i=0;i<src.length;i++){ const k = nearestCandleIndex(src[i].t); multArr[i] = cMult[k]; adx[i] = cAdx[k]; }
     } else { // not enough candles yet — fall back to brick-based series
-      multArr = adaptiveMultSeries(atrSeries(synth, period), base, 50); adx = adxSeries(synth, 14);
+      multArr = volAdaptiveMult(synth, period, base, S.aiAdapt); adx = adxSeries(synth, 14);
     }
-    const core = this.supertrendCore(synth, period, base, 'close', multArr);
+    const core = this.supertrendCore(synth, period, base, 'close', multArr, atrArr);
     if (!mapBack){ this.aiStRenko = { line: core.line, dir: core.dir, adx }; return; }
     // map the big-brick Supertrend onto the chart's bricks (two-pointer, both sorted by time)
     const n = bricks.length, line = new Array(n).fill(null), dir = new Array(n).fill(null), adxOut = new Array(n).fill(null);
@@ -1524,17 +1566,6 @@ const Indicators = {
     let first = null; for (let i=0;i<n;i++) if (dir[i] != null){ first = dir[i]; break; }
     for (let i=0;i<n;i++){ if (dir[i] == null) dir[i] = first == null ? 1 : first; else break; } // no fake flip before the first mapped brick
     this.aiStRenko = { line, dir, adx: adxOut };
-  },
-
-  // AI Supertrend on the real candles (candle chart). Plain Wilder ATR(Length) x Base Factor — the ATR already
-  // follows volatility, so no extra adaptive factor is applied (it would count volatility twice) — plus the
-  // standard Wilder ADX(14) for the choppy filter, both on the same candles that are drawn.
-  computeAiStOnCandles(c){
-    if (c.length < 3){ this.aiStCandle = { line:[], dir:[], adx:[] }; return; }
-    const S = state.settings;
-    const period = Math.max(1, Math.round(S.aiPeriod) || 14), base = (S.aiMult > 0) ? S.aiMult : 3;
-    const core = this.supertrendCore(c, period, base, 'close');
-    this.aiStCandle = { line: core.line, dir: core.dir, adx: adxSeries(c, 14) };
   },
 
   // ---- Reversal Entry Zones engine — exact port of the confirmed-pivot algorithm.
@@ -1998,7 +2029,6 @@ const Render = {
       if (state.renkoOverlay) this.drawRenkoOverlay(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.emaOn) Overlays.drawEMA(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) Overlays.drawSupertrend(ctx, startIdx, endIdx, xToPx, yToPx);
-      if (state.indicators.aiSt) Overlays.drawAiStOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx, Indicators.aiStCandle, true);
       if (state.indicators.zlema) Overlays.drawZlema(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.reversalZones) Overlays.drawReversalZones(ctx, startIdx, endIdx, xToPx, yToPx);
     }
@@ -2502,8 +2532,8 @@ const Overlays = {
   },
 
   // ---- AI Renko Supertrend: adaptive line + BUY arrow under the brick / SELL arrow above the brick ----
-  drawAiStOnRenko(ctx, bricks, startIdx, endIdx, xToPx, yToPx, data, isCandle){
-    const { line, dir, adx } = data || Indicators.aiStRenko;
+  drawAiStOnRenko(ctx, bricks, startIdx, endIdx, xToPx, yToPx){
+    const { line, dir, adx } = Indicators.aiStRenko;
     const S = state.settings;
     if (!line.length) return;
     // line
@@ -2525,8 +2555,7 @@ const Overlays = {
         if (useAdx && !(adx[i] != null && adx[i] >= S.aiAdxThr)) continue;
         const bull = dir[i]===1;
         ctx.fillStyle = bull ? S.aiBull : S.aiBear;
-        const lowP = isCandle ? b.l : Math.min(b.o,b.c), highP = isCandle ? b.h : Math.max(b.o,b.c);
-        const tip = bull ? yToPx(lowP) + 5 : yToPx(highP) - 5; // arrow tip touches just outside the brick / candle
+        const tip = bull ? yToPx(Math.min(b.o,b.c)) + 5 : yToPx(Math.max(b.o,b.c)) - 5; // arrow tip touches just outside the brick
         const sgn = bull ? 1 : -1; // +1 = arrow points up (body extends downward), -1 = points down (body extends upward)
         ctx.beginPath();
         ctx.moveTo(x, tip);
@@ -2878,27 +2907,6 @@ function bindUI(){
     drawDropdown.classList.add('hidden');
     openDropdownNear(e.currentTarget, indicatorDropdown);
   };
-  // Renko bricks <-> candles switch. On the candle chart the AI Supertrend (ATR + ADX) is calculated
-  // directly on the real candles, so no brick approximation is involved.
-  const syncChartTypeUI = ()=>{
-    const isR = state.chartType === 'renko';
-    const b1 = document.getElementById('btnChartType'), b2 = document.getElementById('fsChartTypeBtn');
-    if (b1) b1.textContent = isR ? '🧱 Renko' : '🕯 Candles';
-    if (b2) b2.textContent = isR ? '🧱' : '🕯';
-  };
-  window.__syncChartTypeUI = syncChartTypeUI;
-  const toggleChartType = ()=>{
-    state.chartType = state.chartType === 'renko' ? 'candle' : 'renko';
-    state.offsetBars = -RIGHT_GAP_BARS; state.yZoom = 1;
-    syncChartTypeUI();
-    Indicators.recompute();
-    Render.fitToView();
-    saveLayout();
-    Render.draw();
-  };
-  document.getElementById('btnChartType').onclick = toggleChartType;
-  document.getElementById('fsChartTypeBtn').onclick = toggleChartType;
-  syncChartTypeUI();
   document.getElementById('fsIndicatorsBtn').onclick = e=>{
     e.stopPropagation();
     drawDropdown.classList.add('hidden');
@@ -3012,7 +3020,7 @@ function bindUI(){
     rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
-    aiBrickSrc:'aiBrickSrc', aiBoxManual:'aiBoxManual', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
+    aiBrickSrc:'aiBrickSrc', aiBoxManual:'aiBoxManual', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdapt:'aiAdapt', aiAtrMin:'aiAtrMin', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle'
   };
   Object.entries(settingsInputs).forEach(([elId,key])=>{
@@ -3382,11 +3390,12 @@ function loadLayout(){
       if (/^[A-Z0-9_]+\.P$/.test(sy)){ CFG.symbolMarket[sy] = 'futures'; state.symbol = sy; }
     }
     if (saved.tf) state.tf = saved.tf;
-    if (saved.chartType === 'candle' || saved.chartType === 'renko') state.chartType = saved.chartType;
+    // chartType intentionally not restored — this build is renko-only.
     state.renkoOverlay = false; // Renko Line indicator removed — never restore it from an old saved layout
     if (typeof saved.yZoom==='number') state.yZoom = saved.yZoom;
     if (saved.indicators){ const si = Object.assign({}, saved.indicators); delete si.superIchi; delete si.smc; delete si.alligator; delete si.fractals; Object.assign(state.indicators, si); }
     if (saved.settings) Object.assign(state.settings, saved.settings);
+    if (state.settings.aiAtrMinV !== 2){ state.settings.aiAtrMin = 30; state.settings.aiAtrMinV = 2; } // one-time: default volatility timeframe moved 5 -> 30 min
     if (saved.settings && saved.settings.colors) Object.assign(state.settings.colors, saved.settings.colors);
     if (saved.theme==='dark' || saved.theme==='light') state.theme = saved.theme;
     if (saved.drawings && Array.isArray(saved.drawings.hLines) && Array.isArray(saved.drawings.vLines)) state.drawings = saved.drawings;
@@ -3398,14 +3407,13 @@ function syncUIFromState(){
   document.getElementById('tfSelect').value = state.tf;
   document.getElementById('btnST').classList.toggle('active', !!state.indicators.supertrend);
   document.getElementById('btnAiST').classList.toggle('active', !!state.indicators.aiSt);
-  if (typeof window.__syncChartTypeUI === 'function') window.__syncChartTypeUI(); // keep the Renko/Candles button label in step with a restored layout
   document.getElementById('btnEMA').classList.toggle('active', !!state.indicators.emaOn);
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   if (state.settings.aiBrickSrc !== 'manual') state.settings.aiBrickSrc = 'chart'; // old saved 'line' option no longer exists
   const map = { renkoMode:'renkoMode', renkoSize:'renkoSize', rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
-    aiBrickSrc:'aiBrickSrc', aiBoxManual:'aiBoxManual', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
+    aiBrickSrc:'aiBrickSrc', aiBoxManual:'aiBoxManual', aiPeriod:'aiPeriod', aiMult:'aiMult', aiAdapt:'aiAdapt', aiAtrMin:'aiAtrMin', aiAdxThr:'aiAdxThr', aiLineWidth:'aiLineWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle' };
   Object.entries(map).forEach(([elId,key])=>{
     const el = document.getElementById(elId);
