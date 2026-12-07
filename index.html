@@ -1192,6 +1192,19 @@ function adaptiveMultSeries(atr, base, look){
 // Classic Renko (same rules as ClassicRenko: 1 box to continue, 2 boxes to reverse) built from candle closes
 // with its own box size — used when the AI Renko Supertrend should run on bricks of a different size
 // than the Renko chart (e.g. the Renko Line's size).
+// Bar-like objects (h/l/c) for ATR on Renko bricks, TradingView-style: a brick that REVERSES direction is
+// drawn from the previous brick's open, so its true range is 2 boxes (continuation bricks: 1 box).
+// Without this every brick has the same range, ATR always equals the brick size and the ATR Length input
+// has no effect at all. Now ATR sits between 1x and 2x the box depending on how often price reverses.
+function renkoAtrBars(src){
+  return src.map((b, i) => {
+    const h0 = Math.max(b.o, b.c), l0 = Math.min(b.o, b.c), box = h0 - l0;
+    const d = b.c > b.o ? 1 : (b.c < b.o ? -1 : 0);
+    const pd = i > 0 ? (src[i-1].c > src[i-1].o ? 1 : (src[i-1].c < src[i-1].o ? -1 : 0)) : 0;
+    const reversal = d !== 0 && pd !== 0 && d !== pd;
+    return { h: reversal && d === 1 ? h0 + box : h0, l: reversal && d === -1 ? l0 - box : l0, c: b.c };
+  });
+}
 function simClassicRenko(candles, box){
   const out = [];
   if (!candles.length || !(box > 0)) return out;
@@ -1480,7 +1493,7 @@ const Indicators = {
       const sim = simClassicRenko(c, box);
       if (sim.length > 2){ src = sim; mapBack = true; }
     }
-    const synth = src.map(b => ({ h: Math.max(b.o,b.c), l: Math.min(b.o,b.c), c: b.c }));
+    const synth = renkoAtrBars(src); // reversal bricks count as 2 boxes of range so ATR (and its Length) actually matters
     let multArr, adx;
     if (c.length > period + 2){
       const cMult = adaptiveMultSeries(atrSeries(c, period), base, 50), cAdx = adxSeries(c, 14);
