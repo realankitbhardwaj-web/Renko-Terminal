@@ -2045,10 +2045,25 @@ const Render = {
     const price = state.livePrice;
     let box = ClassicRenko.boxSizeAt(price);
     if (!(box > 0)) box = Math.max(price*0.0001, 1e-6);
-    let d = price - L;
-    if (Math.abs(d) < box*0.001) d = 0;
-    const capped = Math.max(-box, Math.min(box, d));
-    return { o: L, c: L + capped, dir: capped >= 0 ? 1 : -1, flat: d === 0 };
+    const last = series[series.length-1];
+    const dir = ClassicRenko.dir; // direction of the last confirmed brick (0 = none yet)
+    const d = price - L;
+    let o = L, c;
+    if (dir === 0 || (d >= 0 && dir > 0) || (d <= 0 && dir < 0)){
+      // continuing in the same direction: ghost grows from the last close towards price
+      c = L + Math.max(-box, Math.min(box, d));
+    } else {
+      // price is moving AGAINST the last brick (potential reversal). Like TradingView, once price
+      // is past the OPEN of the last brick the ghost starts there and follows price, so it always
+      // reaches the live price line. Before that (price still inside the last brick) it grows
+      // from the last close.
+      const op = last.o;
+      const pastOpen = dir > 0 ? price < op : price > op;
+      if (pastOpen){ o = op; c = op + Math.max(-box, Math.min(box, price - op)); }
+      else c = price;
+    }
+    if (Math.abs(c - o) < box*0.001) return null;
+    return { o, c, dir: c >= o ? 1 : -1 };
   },
   drawGhostBrick(ctx, g, idx, xToPx, yToPx, renderPxPerBar){
     const bw = renderPxPerBar;
