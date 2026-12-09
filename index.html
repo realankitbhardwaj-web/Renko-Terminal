@@ -1860,6 +1860,8 @@ const Render = {
       const lo = state.chartType==='renko' ? Math.min(b.o,b.c) : b.l;
       min = Math.min(min, lo); max = Math.max(max, hi);
     }
+    const ghost = state.chartType==='renko' ? this.getGhostBrick(series) : null;
+    if (ghost && endIdx >= series.length-1){ min = Math.min(min, ghost.o, ghost.c); max = Math.max(max, ghost.o, ghost.c); }
     const pad = (max-min)*0.08 || max*0.01 || 1;
     min -= pad; max += pad;
     const midPrice = (min+max)/2, halfRange = (max-min)/2 / state.yZoom;
@@ -1880,6 +1882,7 @@ const Render = {
       // visible at all; drawing it first (like the candlestick path below) just hides it
       // completely behind solid brick fills.
       this.drawRenko(ctx, visible, startIdx, xToPx, yToPx, renderPxPerBar);
+      if (ghost && endIdx >= series.length-1) this.drawGhostBrick(ctx, ghost, series.length, xToPx, yToPx, renderPxPerBar);
       if (state.renkoOverlay) this.drawPriceLineOnRenko(ctx, visible, startIdx, xToPx, yToPx);
       if (state.indicators.emaOn) Overlays.drawEMAOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) Overlays.drawSupertrendOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
@@ -2030,6 +2033,32 @@ const Render = {
       const top = Math.min(yO,yC), hgt = Math.max(1, Math.abs(yC-yO));
       ctx.fillRect(x-bw/2, top, bw, hgt);
     });
+  },
+
+  // The still-forming ("live") Renko brick, like TradingView: sits in the next column after the
+  // last finished brick, runs from the last brick close to the current price (capped at one box),
+  // and is drawn faded so it's clear it isn't a confirmed brick yet.
+  getGhostBrick(series){
+    if (state.livePrice == null || !series.length) return null;
+    const L = ClassicRenko.lastClose;
+    if (L == null) return null;
+    const price = state.livePrice;
+    let box = ClassicRenko.boxSizeAt(price);
+    if (!(box > 0)) box = Math.max(price*0.0001, 1e-6);
+    let d = price - L;
+    if (Math.abs(d) < box*0.001) d = 0;
+    const capped = Math.max(-box, Math.min(box, d));
+    return { o: L, c: L + capped, dir: capped >= 0 ? 1 : -1, flat: d === 0 };
+  },
+  drawGhostBrick(ctx, g, idx, xToPx, yToPx, renderPxPerBar){
+    const bw = renderPxPerBar;
+    const x = xToPx(idx);
+    const yTop = yToPx(Math.max(g.o,g.c)), yBot = yToPx(Math.min(g.o,g.c));
+    ctx.save();
+    ctx.globalAlpha = 0.4; // faded colour for the live brick
+    ctx.fillStyle = g.dir>0 ? state.settings.colors.up : state.settings.colors.down;
+    ctx.fillRect(x-bw/2, yTop, bw+0.5, Math.max(2, yBot-yTop));
+    ctx.restore();
   },
 
   drawRenko(ctx, visible, startIdx, xToPx, yToPx, renderPxPerBar){
