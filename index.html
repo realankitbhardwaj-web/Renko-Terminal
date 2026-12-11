@@ -179,6 +179,7 @@ canvas{display:block; touch-action:none;}
     <div class="spacer"></div>
     <span id="status"><span class="led" id="ledDot"></span></span>
     <button class="chip-btn" id="btnSettings">⚙ Settings</button>
+    <button class="chip-btn" id="btnDual" title="Open two charts with different box sizes">◫ Dual</button>
     <button class="chip-btn" id="btnFullscreen">⛶</button>
   </div>
 
@@ -3254,6 +3255,12 @@ async function loadSymbolAndTf(){
 // ?pane=A / ?pane=B (used by dual.html) gives each split-screen chart its own saved settings.
 const PANE_ID = (new URLSearchParams(location.search).get('pane') || '').replace(/\W/g,'');
 const LAYOUT_KEY = 'ankitV4_layout_v1' + (PANE_ID ? '_' + PANE_ID : '');
+document.addEventListener('DOMContentLoaded', function(){
+  var b = document.getElementById('btnDual');
+  if (!b) return;
+  if (PANE_ID) { b.style.display = 'none'; return; }   // already inside the dual view
+  b.addEventListener('click', function(){ location.href = 'dual.html'; });
+});
 function saveLayout(){
   try{
     localStorage.setItem(LAYOUT_KEY, JSON.stringify({
