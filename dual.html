@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dual Renko</title>
+<style>
+  html,body{margin:0;height:100%;background:#111;overflow:hidden}
+  #wrap{display:grid;height:100%;gap:3px;grid-template-rows:1fr 1fr;grid-template-columns:1fr}
+  #wrap.side{grid-template-rows:1fr;grid-template-columns:1fr 1fr}
+  iframe{width:100%;height:100%;border:0;background:#fff;min-height:0;min-width:0}
+  #swap{position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:5;
+        border:0;border-radius:18px;padding:8px 12px;font:600 13px system-ui,sans-serif;
+        background:#2962ff;color:#fff;opacity:.85}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <iframe src="index.html?pane=A" title="Chart A"></iframe>
+  <iframe src="index.html?pane=B" title="Chart B"></iframe>
+</div>
+<button id="swap" type="button">⇄ Layout</button>
+<script>
+  const wrap = document.getElementById('wrap');
+  // phone in landscape / wide screen -> side by side by default, portrait -> stacked
+  if (window.innerWidth > window.innerHeight) wrap.classList.add('side');
+  document.getElementById('swap').addEventListener('click', () => wrap.classList.toggle('side'));
+</script>
+</body>
+</html>

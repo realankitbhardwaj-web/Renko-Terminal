@@ -3251,7 +3251,9 @@ async function loadSymbolAndTf(){
    localStorage works normally here and is the right tool for "remember
    my settings" instead of re-configuring everything on every reload.
    --------------------------------------------------------------------- */
-const LAYOUT_KEY = 'ankitV4_layout_v1';
+// ?pane=A / ?pane=B (used by dual.html) gives each split-screen chart its own saved settings.
+const PANE_ID = (new URLSearchParams(location.search).get('pane') || '').replace(/\W/g,'');
+const LAYOUT_KEY = 'ankitV4_layout_v1' + (PANE_ID ? '_' + PANE_ID : '');
 function saveLayout(){
   try{
     localStorage.setItem(LAYOUT_KEY, JSON.stringify({
@@ -3264,7 +3266,8 @@ function saveLayout(){
 }
 function loadLayout(){
   try{
-    const raw = localStorage.getItem(LAYOUT_KEY);
+    // a pane that has no saved layout yet starts from the main (non-pane) saved layout
+    const raw = localStorage.getItem(LAYOUT_KEY) || (PANE_ID ? localStorage.getItem('ankitV4_layout_v1') : null);
     if (!raw) return;
     const saved = JSON.parse(raw);
     if (saved.symbol){
