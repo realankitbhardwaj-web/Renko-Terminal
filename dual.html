@@ -5,26 +5,67 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dual Renko</title>
 <style>
-  html,body{margin:0;height:100%;background:#111;overflow:hidden}
-  #wrap{display:grid;height:100%;gap:3px;grid-template-rows:1fr 1fr;grid-template-columns:1fr}
-  #wrap.side{grid-template-rows:1fr;grid-template-columns:1fr 1fr}
-  iframe{width:100%;height:100%;border:0;background:#fff;min-height:0;min-width:0}
-  #swap{position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:5;
+  html,body{margin:0;padding:0;width:100%;height:100%;background:#111;overflow:hidden}
+  .pane{position:absolute;background:#fff;overflow:hidden}
+  .pane iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+  .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+       font:14px system-ui,sans-serif;color:#555;background:#fff;text-align:center;padding:12px}
+  #swap{position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:10;
         border:0;border-radius:18px;padding:8px 12px;font:600 13px system-ui,sans-serif;
         background:#2962ff;color:#fff;opacity:.85}
 </style>
 </head>
 <body>
-<div id="wrap">
-  <iframe src="index.html?pane=A" title="Chart A"></iframe>
-  <iframe src="index.html?pane=B" title="Chart B"></iframe>
-</div>
+<div class="pane" id="pA"><div class="msg" id="mA">Loading chart A…</div></div>
+<div class="pane" id="pB"><div class="msg" id="mB">Loading chart B…</div></div>
 <button id="swap" type="button">⇄ Layout</button>
 <script>
-  const wrap = document.getElementById('wrap');
-  // phone in landscape / wide screen -> side by side by default, portrait -> stacked
-  if (window.innerWidth > window.innerHeight) wrap.classList.add('side');
-  document.getElementById('swap').addEventListener('click', () => wrap.classList.toggle('side'));
+(function(){
+  var pA = document.getElementById('pA'), pB = document.getElementById('pB');
+  var side = null;
+  try { side = localStorage.getItem('dualSide'); } catch(e){}
+  side = side === null ? (window.innerWidth > window.innerHeight) : side === '1';
+
+  // Size panes in pixels (more reliable than %/vh inside mobile browsers)
+  function layout(){
+    var W = window.innerWidth, H = window.innerHeight, g = 3;
+    if (side){
+      var w = Math.floor((W - g) / 2);
+      pA.style.cssText = 'left:0;top:0;width:'+w+'px;height:'+H+'px';
+      pB.style.cssText = 'left:'+(w+g)+'px;top:0;width:'+(W-w-g)+'px;height:'+H+'px';
+    } else {
+      var h = Math.floor((H - g) / 2);
+      pA.style.cssText = 'left:0;top:0;width:'+W+'px;height:'+h+'px';
+      pB.style.cssText = 'left:0;top:'+(h+g)+'px;width:'+W+'px;height:'+(H-h-g)+'px';
+    }
+  }
+  layout();
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function(){ setTimeout(layout, 200); });
+  document.getElementById('swap').addEventListener('click', function(){
+    side = !side;
+    try { localStorage.setItem('dualSide', side ? '1' : '0'); } catch(e){}
+    layout();
+  });
+
+  // Load the two charts one after the other so they don't hit Binance at the same instant
+  function load(pane, msgId, pid, delay){
+    setTimeout(function(){
+      var f = document.createElement('iframe');
+      f.src = 'index.html?pane=' + pid + '&t=' + Date.now();
+      f.title = 'Chart ' + pid;
+      f.onload = function(){ var m = document.getElementById(msgId); if (m) m.remove(); };
+      pane.appendChild(f);
+    }, delay);
+    // if the chart page cannot be opened, say so instead of staying blank
+    setTimeout(function(){
+      var m = document.getElementById(msgId);
+      if (m) m.innerHTML = 'Chart ' + pid + ' did not load.<br>Check that <b>index.html</b> is in the same folder as dual.html.';
+    }, delay + 15000);
+  }
+  load(pA, 'mA', 'A', 0);
+  load(pB, 'mB', 'B', 1500);
+})();
 </script>
 </body>
 </html>
