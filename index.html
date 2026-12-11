@@ -200,8 +200,9 @@ canvas{display:block; touch-action:none;}
       </div>
       <div id="indicatorDropdown" class="dropdown-panel hidden">
         <button class="chip-btn active" id="btnST">Supertrend</button>
-        <button class="chip-btn" id="btnVWAP">VWAP</button>
+        <button class="chip-btn" id="btnVWAP" style="display:none">VWAP</button>
         <button class="chip-btn" id="btnEMA">EMA</button>
+        <button class="chip-btn" id="btnZLK">ZLEMA (Kalman)</button>
         <button class="chip-btn" id="btnSessionBreaks">Session Breaks</button>
       </div>
       <div id="drawDropdown" class="dropdown-panel hidden">
@@ -257,11 +258,14 @@ canvas{display:block; touch-action:none;}
       <select id="stLineStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
     </div>
 
+    <div id="vwapSettingsHidden" style="display:none">
     <h4>VWAP</h4>
     <div class="row">Anchor <select id="vwapAnchor"><option value="day">Daily (resets 00:00 UTC)</option><option value="week">Weekly (Mon 00:00 UTC)</option><option value="month">Monthly (1st, 00:00 UTC)</option></select></div>
     <div class="row">Line Thickness <input type="number" id="vwapWidth" value="2" step="0.2" min="0.5" max="6"></div>
     <div class="row">Color <input type="color" id="vwapColor" value="#7e57c2"></div>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Volume-weighted average price from the time candles (typical price = (H+L+C)/3), restarted at each anchor and shown on the bricks. Turn it on from the 📊 Indicators menu. The line breaks at each reset.</div>
+
+    </div>
 
     <h4>EMA (trend)</h4>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Up to 4 EMA lines — untick "On" to hide a line without losing its period/color.</div>
@@ -293,6 +297,19 @@ canvas{display:block; touch-action:none;}
     <div class="row">Buy/Sell signal on EMA 1 &amp; EMA 2 cross <input type="checkbox" id="emaSignalOn" checked></div>
     <div class="row">Buy Signal Color <input type="color" id="colorEmaBuy" value="#089981"></div>
     <div class="row">Sell Signal Color <input type="color" id="colorEmaSell" value="#f23645"></div>
+
+    <h4>ZLEMA + Kalman</h4>
+    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Separate from the EMA lines, so you can show both together. Price is smoothed with a Kalman filter, then a zero-lag EMA is taken on the bricks. Turn it on from the 📊 Indicators menu. Period 0 hides a line.</div>
+    <div class="row">ZLEMA 1 On <input type="checkbox" id="zlk0On" checked></div>
+    <div class="row">ZLEMA 1 Period <input type="number" id="zlk0Period" value="21" min="0" step="1"></div>
+    <div class="row">ZLEMA 1 Color <input type="color" id="zlk0Color" value="#00bcd4"></div>
+    <div class="row">ZLEMA 1 Thickness <input type="number" id="zlk0Width" value="1.6" step="0.1" min="0.5" max="8"></div>
+    <div class="row">ZLEMA 1 Style <select id="zlk0Style"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></div>
+    <div class="row">ZLEMA 2 On <input type="checkbox" id="zlk1On" checked></div>
+    <div class="row">ZLEMA 2 Period <input type="number" id="zlk1Period" value="55" min="0" step="1"></div>
+    <div class="row">ZLEMA 2 Color <input type="color" id="zlk1Color" value="#e91e63"></div>
+    <div class="row">ZLEMA 2 Thickness <input type="number" id="zlk1Width" value="1.6" step="0.1" min="0.5" max="8"></div>
+    <div class="row">ZLEMA 2 Style <select id="zlk1Style"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></div>
 
     <h4>Session Breaks</h4>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Vertical dashed line every N hours, plus any custom daily times you add below. All times are IST (India Standard Time).</div>
@@ -422,6 +439,8 @@ const state = {
     ema: [ { period:9, color:'#f5a623', on:true, width:1.3, style:'solid' }, { period:20, color:'#3b82f6', on:true, width:1.3, style:'solid' }, { period:50, color:'#a78bfa', on:true, width:1.3, style:'solid' }, { period:200, color:'#dc2626', on:true, width:1.3, style:'solid' } ],
     ichimoku: false,
     zlema: false,
+    zlkOn: false,
+    zlk: [ { period:21, color:'#00bcd4', on:true, width:1.6, style:'solid' }, { period:55, color:'#e91e63', on:true, width:1.6, style:'solid' } ],
     reversalZones: false,
     breakoutStats: false,
     supertrend: true,
@@ -1212,6 +1231,7 @@ function lowestArr(vals, i, period){
 
 const Indicators = {
   ema: {},        // period -> array
+  zlkRenko: [],   // ZLEMA+Kalman lines, one array per line (brick-close based)
   emaRenko: {},   // period -> array (Renko-brick-close-based)
   kalmanZlema: { kv1:[], kv2:[], kv3:[], zlema:[], color:[] },
   ichimoku: { conv:[], base:[], spanA:[], spanB:[] },
@@ -1233,6 +1253,7 @@ const Indicators = {
     // was even visible. With everything off except Supertrend, this now does almost nothing.
     if (ind.emaOn){ this.computeEMA(c); this.computeEMAOnRenkoBricks(state.classicRenkoBricks); }
     if (ind.zlema) this.computeKalmanZlema(c);
+    if (ind.zlkOn) this.computeZlkOnRenkoBricks(state.classicRenkoBricks);
     if (ind.ichimoku) this.computeIchimoku(c);
     if (ind.supertrend){
       this.atr = atrSeries(c, 14);
@@ -1318,6 +1339,18 @@ const Indicators = {
       if (!line.period || line.period<=0) continue;
       this.emaRenko[line.period] = kal ? zlemaSeries(kal, line.period) : emaSeries(closes, line.period);
     }
+  },
+
+  // ZLEMA + Kalman lines (own indicator, independent of the EMA lines)
+  computeZlkOnRenkoBricks(bricks){
+    this.zlkRenko = [];
+    if (!bricks.length) return;
+    const closes = bricks.map(b=>b.c);
+    const kal = kalmanSeries(closes, bricks.map(b=>Math.max(b.o,b.c)), bricks.map(b=>Math.min(b.o,b.c)));
+    state.indicators.zlk.forEach((line, i)=>{
+      if (line.on === false || !line.period || line.period<=0){ this.zlkRenko[i] = null; return; }
+      this.zlkRenko[i] = zlemaSeries(kal, line.period);
+    });
   },
 
   // ---- Kalman filter + ZLEMA slow line (exact port from Ankit V4 Pine v6) ----
@@ -1886,8 +1919,8 @@ const Render = {
       if (ghost && endIdx >= series.length-1) this.drawGhostBrick(ctx, ghost, series.length, xToPx, yToPx, renderPxPerBar);
       if (state.renkoOverlay) this.drawPriceLineOnRenko(ctx, visible, startIdx, xToPx, yToPx);
       if (state.indicators.emaOn) Overlays.drawEMAOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
+      if (state.indicators.zlkOn) Overlays.drawZlkOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) Overlays.drawSupertrendOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
-      if (state.indicators.vwap) Overlays.drawVwapOnRenko(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.zlema) Overlays.drawZlemaOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.reversalZones) Overlays.drawReversalZonesOnRenko(ctx, startIdx, endIdx, xToPx, yToPx);
     } else {
@@ -2248,6 +2281,22 @@ const Overlays = {
       const arr = Indicators.ema[line.period]; if (!arr) continue;
       this.line(ctx, arr, startIdx, endIdx, xToPx, yToPx, line.color);
     }
+  },
+  drawZlkOnRenko(ctx, bricks, startIdx, endIdx, xToPx, yToPx){
+    state.indicators.zlk.forEach((line, i)=>{
+      const arr = Indicators.zlkRenko[i]; if (!arr) return;
+      ctx.save();
+      ctx.strokeStyle = line.color;
+      applyLineStyle(ctx, line.width || 1.6, line.style || 'solid');
+      ctx.beginPath(); let started=false;
+      for (let k=startIdx;k<=endIdx;k++){
+        const v = arr[k]; if (v==null) continue;
+        const x=xToPx(k), y=yToPx(v);
+        if (!started){ ctx.moveTo(x,y); started=true; } else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
   },
   drawEMAOnRenko(ctx, bricks, startIdx, endIdx, xToPx, yToPx){
     const emas = state.indicators.ema;
@@ -2847,7 +2896,7 @@ function bindUI(){
     Render.draw();
   };
   document.addEventListener('click', ()=>{ indicatorDropdown.classList.add('hidden'); drawDropdown.classList.add('hidden'); });
-  const toggleMap = { btnST:'supertrend', btnVWAP:'vwap', btnEMA:'emaOn', btnSessionBreaks:'sessionBreaks' };
+  const toggleMap = { btnST:'supertrend', btnVWAP:'vwap', btnEMA:'emaOn', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
   Object.entries(toggleMap).forEach(([btnId,key])=>{
     const btn = document.getElementById(btnId);
     if (!btn) return;
@@ -2963,6 +3012,16 @@ function bindUI(){
     };
     const wEl = document.getElementById(`ema${i}Width`), stEl = document.getElementById(`ema${i}Style`);
     if (wEl) wEl.onchange = ()=>{ line.width = Math.max(0.5, parseFloat(wEl.value) || 1.3); saveLayout(); Render.draw(); };
+    if (stEl) stEl.onchange = ()=>{ line.style = stEl.value; saveLayout(); Render.draw(); };
+  });
+  // ---- ZLEMA + Kalman lines ----
+  state.indicators.zlk.forEach((line, i)=>{
+    const oEl = document.getElementById(`zlk${i}On`), pEl = document.getElementById(`zlk${i}Period`), cEl = document.getElementById(`zlk${i}Color`);
+    if (oEl) oEl.onchange = ()=>{ line.on = oEl.checked; saveLayout(); Indicators.recompute(); Render.draw(); };
+    if (pEl) pEl.onchange = ()=>{ line.period = parseInt(pEl.value, 10) || 0; saveLayout(); Indicators.recompute(); Render.draw(); };
+    if (cEl) cEl.onchange = ()=>{ line.color = cEl.value; saveLayout(); Render.draw(); };
+    const wEl = document.getElementById(`zlk${i}Width`), stEl = document.getElementById(`zlk${i}Style`);
+    if (wEl) wEl.onchange = ()=>{ line.width = Math.max(0.5, parseFloat(wEl.value) || 1.6); saveLayout(); Render.draw(); };
     if (stEl) stEl.onchange = ()=>{ line.style = stEl.value; saveLayout(); Render.draw(); };
   });
   // ---- fill between EMA 1 & EMA 2 ----
@@ -3288,6 +3347,7 @@ function loadLayout(){
     state.renkoOverlay = false; // Renko Line indicator removed — never restore it from an old saved layout
     if (typeof saved.yZoom==='number') state.yZoom = saved.yZoom;
     if (saved.indicators){ const si = Object.assign({}, saved.indicators); delete si.superIchi; delete si.smc; delete si.alligator; delete si.fractals; Object.assign(state.indicators, si); }
+    state.indicators.vwap = false; // VWAP removed — never restore it from an old saved layout
     if (saved.settings) Object.assign(state.settings, saved.settings);
     if (saved.settings && saved.settings.colors) Object.assign(state.settings.colors, saved.settings.colors);
     if (saved.theme==='dark' || saved.theme==='light') state.theme = saved.theme;
@@ -3337,6 +3397,16 @@ function syncUIFromState(){
     if (wEl) wEl.value = line.width || 1.3;
     if (stEl) stEl.value = line.style || 'solid';
   });
+  state.indicators.zlk.forEach((line, i)=>{
+    const oEl = document.getElementById(`zlk${i}On`), pEl = document.getElementById(`zlk${i}Period`), cEl = document.getElementById(`zlk${i}Color`);
+    if (oEl) oEl.checked = line.on !== false;
+    if (pEl) pEl.value = line.period;
+    if (cEl) cEl.value = line.color;
+    const wEl = document.getElementById(`zlk${i}Width`), stEl = document.getElementById(`zlk${i}Style`);
+    if (wEl) wEl.value = line.width || 1.6;
+    if (stEl) stEl.value = line.style || 'solid';
+  });
+  { const b = document.getElementById('btnZLK'); if (b) b.classList.toggle('active', !!state.indicators.zlkOn); }
   document.getElementById('darkModeToggle').checked = state.theme==='dark';
   document.documentElement.classList.toggle('dark', state.theme==='dark');
 }
