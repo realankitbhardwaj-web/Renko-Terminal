@@ -1104,31 +1104,55 @@ const ClassicRenko = {
     const cell = p.m[k] || (p.m[k] = [0,0]);
     cell[isBuy ? 1 : 0] += qty;
   },
-  // squeeze the pending rows into the brick's own price range (trades that crossed the brick edge)
-  normFp(p, b){
+  // Take the pending rows that belong to this brick. An UP brick takes every row up to its top (rows below
+  // are pullbacks inside it, clamped to its bottom row); a DOWN brick takes every row down to its bottom.
+  // Rows beyond the brick edge stay pending for the next brick (so a fast multi-brick jump is split fairly).
+  takeFp(b){
+    const rs = this.pend ? this.pend.rs : (this.boxSizeAt(b.c) / Math.max(1, Math.round(state.settings.fpRows || 5)));
+    if (!(rs > 0)) return null;
     const lo = Math.min(b.o,b.c), hi = Math.max(b.o,b.c);
-    const kLo = Math.round(lo / p.rs), kHi = Math.round(hi / p.rs) - 1;
+    const kLo = Math.round(lo / rs), kHi = Math.round(hi / rs) - 1;
     if (kHi < kLo) return null;
     const m = {};
-    for (const key in p.m){
-      let k = +key; if (k < kLo) k = kLo; else if (k > kHi) k = kHi;
-      const c = m[k] || (m[k] = [0,0]);
-      c[0] += p.m[key][0]; c[1] += p.m[key][1];
+    if (this.pend){
+      const left = {};
+      for (const key in this.pend.m){
+        let k = +key, c = this.pend.m[key];
+        const mine = b.dir >= 0 ? (k <= kHi) : (k >= kLo);
+        if (!mine){ left[key] = c; continue; }
+        if (k < kLo) k = kLo; else if (k > kHi) k = kHi;
+        const t = m[k] || (m[k] = [0,0]); t[0] += c[0]; t[1] += c[1];
+      }
+      this.pend.m = left;
+      if (!Object.keys(left).length) this.pend = null;
     }
-    return { rs:p.rs, kLo, kHi, m };
+    return { rs, kLo, kHi, m };
   },
   pushBrick(b){
-    if (this.pend){ const fp = this.normFp(this.pend, b); if (fp) b.fp = fp; this.pend = null; }
+    if (!this.seeding){ const fp = this.takeFp(b); if (fp) b.fp = fp; } // history replays have no trade data
     this.bricks.push(b);
   },
   reset(seedCandles, keepAnchor){
-    this.pend = null;
+    const oldFp = keepAnchor ? this.bricks.filter(x => x.fp) : [];
+    if (!keepAnchor) this.pend = null;
     this.bricks = [];
     this.dir = 0;
     if (!keepAnchor){ this.resetAnchor = null; this.frozenBox = null; }
     this.lastClose = this.resetAnchor;
+    this.seeding = true;
     for (const c of seedCandles) this.ingest(c.c, c.t);
+    this.seeding = false;
     if (this.resetAnchor === null && this.bricks.length) this.resetAnchor = this.bricks[0].o;
+    // re-attach live footprint to the rebuilt bricks (same level + direction, formed within ~1.5s)
+    if (oldFp.length){
+      const idx = {};
+      for (const nb of this.bricks){ (idx[nb.o+'|'+nb.c+'|'+nb.dir] || (idx[nb.o+'|'+nb.c+'|'+nb.dir] = [])).push(nb); }
+      for (const ob of oldFp){
+        const arr = idx[ob.o+'|'+ob.c+'|'+ob.dir]; if (!arr) continue;
+        const hit = arr.find(nb => !nb.fp && Math.abs(nb.t - ob.t) <= 1500);
+        if (hit) hit.fp = ob.fp;
+      }
+    }
     state.classicRenkoBricks = this.bricks;
   },
   boxSizeAt(price){
@@ -2194,7 +2218,9 @@ const Render = {
       if (fpMode && b.fp){ try{ this.drawFootprintBrick(ctx, b, x, bw, yToPx, maxV); return; }catch(e){ console.error('footprint draw failed', e); } }
       ctx.fillStyle = up ? state.settings.colors.up : state.settings.colors.down;
       const yTop = yToPx(Math.max(b.o,b.c)), yBot = yToPx(Math.min(b.o,b.c));
+      if (fpMode) ctx.globalAlpha = 0.28; // no trade data for this brick (formed before the page was opened)
       ctx.fillRect(x-bw/2, yTop, bw+0.5, Math.max(1,yBot-yTop)); // +0.5 closes hairline seams
+      ctx.globalAlpha = 1;
     });
   },
 
