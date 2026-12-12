@@ -228,8 +228,7 @@ canvas{display:block; touch-action:none;}
     <div id="boxAutoHint" style="font-size:11px; color:var(--muted); padding:0 0 6px;">Auto: box = ATR ÷ Brick Divisor — set them in "Auto Box Sizing" below.</div>
 
     <h4>Footprint (Renko)</h4>
-    <div class="row">Rows per brick <input type="number" id="fpRows" value="5" min="1" max="20" step="1"></div>
-    <div style="font-size:11px; color:var(--muted); padding:0 0 6px;">Switch Renko / Footprint with the button on the top bar. Each brick is split into rows; left = sell volume (hit bid), right = buy volume (lifted ask). Built live from Binance trades once the page is open, so older bricks stay plain. Rows apply to new bricks. Numbers show when zoomed in (pinch wider).</div>
+    <div style="font-size:11px; color:var(--muted); padding:0 0 6px;">Switch Renko / Footprint with the button on the top bar. Bricks become outlines; inside each brick the BUY volume (green, top) and SELL volume (red, bottom) traded while it formed. Built live from Binance trades once the page is open, so older bricks stay empty outlines.</div>
 
     <h4>Broker price adjust (this symbol)</h4>
     <div class="row">Mode <select id="symAdjMode"><option value="offset">Offset (+ fixed)</option><option value="ratio">Ratio (× multiplier)</option></select></div>
@@ -1094,7 +1093,7 @@ const ClassicRenko = {
   pend: null, // footprint volume traded since the last brick closed (belongs to the brick being formed)
   // Aggressor volume per price row: cell = [sellVol, buyVol]. Row grid is absolute (price / rowSize).
   addTrade(price, qty, isBuy){
-    const rows = Math.max(1, Math.round(state.settings.fpRows || 5));
+    const rows = 1; // one footprint row per brick: total sell / buy
     const box = this.boxSizeAt(price);
     const rs = box / rows;
     if (!(rs > 0)) return;
@@ -1108,7 +1107,7 @@ const ClassicRenko = {
   // are pullbacks inside it, clamped to its bottom row); a DOWN brick takes every row down to its bottom.
   // Rows beyond the brick edge stay pending for the next brick (so a fast multi-brick jump is split fairly).
   takeFp(b){
-    const rs = this.pend ? this.pend.rs : (this.boxSizeAt(b.c) / Math.max(1, Math.round(state.settings.fpRows || 5)));
+    const rs = this.pend ? this.pend.rs : this.boxSizeAt(b.c);
     if (!(rs > 0)) return null;
     const lo = Math.min(b.o,b.c), hi = Math.max(b.o,b.c);
     const kLo = Math.round(lo / rs), kHi = Math.round(hi / rs) - 1;
@@ -2160,6 +2159,7 @@ const Render = {
       else c = price;
     }
     if (Math.abs(c - o) < box*0.001) return null;
+    if (state.settings.fpOn) c = o + (c >= o ? 1 : -1) * box; // footprint view: show the whole forming box
     return { o, c, dir: c >= o ? 1 : -1 };
   },
   drawGhostBrick(ctx, g, idx, xToPx, yToPx, renderPxPerBar){
@@ -2167,23 +2167,18 @@ const Render = {
     const x = xToPx(idx);
     const yTop = yToPx(Math.max(g.o,g.c)), yBot = yToPx(Math.min(g.o,g.c));
     if (state.settings.fpOn){
-      // footprint view: forming brick is a dashed hollow box with the volume traded so far inside it
+      // footprint view: the forming brick is a dashed hollow box with the volume traded so far inside it
       const col = g.dir>0 ? state.settings.colors.up : state.settings.colors.down;
-      const p = ClassicRenko.pend;
-      if (p && p.rs > 0){
-        const lo = Math.min(g.o,g.c), hi = Math.max(g.o,g.c);
-        const kLo = Math.floor(lo/p.rs + 1e-9), kHi = Math.max(kLo, Math.ceil(hi/p.rs - 1e-9) - 1);
-        const m = {}; let any = false;
-        for (const key in p.m){ let k = +key; if (k < kLo) k = kLo; else if (k > kHi) k = kHi; const c = m[k] || (m[k]=[0,0]); c[0]+=p.m[key][0]; c[1]+=p.m[key][1]; any = true; }
-        if (any){
-          let mv = 1; for (const key in m){ mv = Math.max(mv, m[key][0], m[key][1]); }
-          ctx.save(); ctx.globalAlpha = 0.75;
-          try{ this.drawFootprintBrick(ctx, { o:g.o, c:g.c, dir:g.dir, fp:{ rs:p.rs, kLo, kHi, m } }, xToPx(idx), bw, yToPx, mv); }catch(e){}
-          ctx.restore();
-        }
-      }
       ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([4,3]);
       ctx.strokeRect(x-bw/2+0.5, yTop+0.5, bw-1, Math.max(2, yBot-yTop-1)); ctx.restore();
+      const p = ClassicRenko.pend;
+      if (p){
+        let sell = 0, buy = 0;
+        for (const k in p.m){ sell += p.m[k][0]; buy += p.m[k][1]; }
+        ctx.save(); ctx.globalAlpha = 0.85;
+        this.drawFpText(ctx, x, bw, yTop, yBot, sell, buy);
+        ctx.restore();
+      }
       return;
     }
     ctx.save();
@@ -2193,33 +2188,35 @@ const Render = {
     ctx.restore();
   },
 
-  // One brick as a footprint: rows of [sell | buy] volume, heat-coloured, brick outline in its direction colour.
+  // Footprint text for one brick: BUY volume (green) on top, SELL volume (red) below, centred in the brick.
+  // No cell colours — the brick itself is just an outline. Font shrinks to fit, so it shows at modest zoom.
+  drawFpText(ctx, x, bw, top, bot, sell, buy){
+    const col = state.settings.colors;
+    const fmt = v => v<=0 ? '0' : v>=1000 ? (v/1000).toFixed(1)+'k' : v>=100 ? String(Math.round(v)) : v>=10 ? v.toFixed(1) : v.toFixed(2);
+    const sb = fmt(buy), ss = fmt(sell);
+    const len = Math.max(sb.length, ss.length);
+    const h = Math.abs(bot - top);
+    const fs = Math.min(13, h/2.5, (bw-4)/(len*0.6));
+    if (!(fs >= 6.5)) return;
+    const mid = (top + bot)/2;
+    ctx.save();
+    ctx.font = 'bold '+fs.toFixed(1)+'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = col.up;   ctx.fillText(sb, x, mid - fs*0.62);
+    ctx.fillStyle = col.down; ctx.fillText(ss, x, mid + fs*0.62);
+    ctx.restore();
+  },
   drawFootprintBrick(ctx, b, x, bw, yToPx, maxV){
-    const fp = b.fp, col = state.settings.colors;
-    const rgb = hex => { const h = String(hex).replace('#',''); const n = parseInt(h.length===3 ? h.replace(/./g,'$&$&') : h, 16); return [(n>>16)&255,(n>>8)&255,n&255]; };
-    const R = rgb(col.down), G = rgb(col.up);
-    const half = bw/2, left = x - half;
-    const rowH = Math.abs(yToPx(fp.kLo*fp.rs) - yToPx((fp.kLo+1)*fp.rs));
-    const showNum = bw >= 44 && rowH >= 9;
-    const fs = Math.max(7, Math.min(12, rowH*0.62, bw/7));
-    const fmt = v => v<=0 ? '' : v>=1000 ? (v/1000).toFixed(1)+'k' : v>=100 ? String(Math.round(v)) : v>=10 ? v.toFixed(1) : v.toFixed(2);
-    if (showNum){ ctx.font = fs+'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; }
-    for (let k=fp.kLo; k<=fp.kHi; k++){
-      const cell = fp.m[k] || [0,0];
-      const yT = yToPx((k+1)*fp.rs), yB = yToPx(k*fp.rs), h = Math.max(1, yB-yT);
-      const aS = 0.06 + 0.70*Math.min(1, cell[0]/maxV), aB = 0.06 + 0.70*Math.min(1, cell[1]/maxV);
-      ctx.fillStyle = `rgba(${R[0]},${R[1]},${R[2]},${aS})`; ctx.fillRect(left, yT, half, h);
-      ctx.fillStyle = `rgba(${G[0]},${G[1]},${G[2]},${aB})`; ctx.fillRect(x, yT, half+0.5, h);
-      if (showNum){
-        ctx.fillStyle = '#111';
-        ctx.fillText(fmt(cell[0]), left+half/2, yT+h/2);
-        ctx.fillText(fmt(cell[1]), x+half/2, yT+h/2);
-      }
-    }
+    const col = state.settings.colors, fp = b.fp;
+    const left = x - bw/2;
     const top = yToPx(Math.max(b.o,b.c)), bot = yToPx(Math.min(b.o,b.c));
+    ctx.save();
     ctx.strokeStyle = b.dir>=0 ? col.up : col.down; ctx.lineWidth = 1.5; ctx.setLineDash([]);
     ctx.strokeRect(left+0.5, top+0.5, bw-1, Math.max(1, bot-top-1));
-    ctx.textBaseline = 'alphabetic';
+    ctx.restore();
+    if (!fp) return;
+    let sell = 0, buy = 0;
+    for (const k in fp.m){ sell += fp.m[k][0]; buy += fp.m[k][1]; }
+    this.drawFpText(ctx, x, bw, top, bot, sell, buy);
   },
   drawRenko(ctx, visible, startIdx, xToPx, yToPx, renderPxPerBar){
     // Edge-to-edge solid boxes, width fixed to the column spacing we already committed to
@@ -3080,7 +3077,7 @@ function bindUI(){
   document.getElementById('drawerBackdrop').onclick = closeDrawer;
 
   const settingsInputs = {
-    fpRows:'fpRows', rlMode:'rlMode', rlSize:'rlSize',
+    rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
     vwapAnchor:'vwapAnchor', vwapWidth:'vwapWidth',
@@ -3462,7 +3459,7 @@ document.addEventListener('DOMContentLoaded', function(){
   const fb = document.getElementById('btnFP');
   if (fb) fb.addEventListener('click', function(){
     state.settings.fpOn = !state.settings.fpOn;
-    if (state.settings.fpOn && state.pxPerBar < 60) state.pxPerBar = 60; // footprint cells need width
+    if (state.settings.fpOn && state.pxPerBar < 40) state.pxPerBar = 40; // footprint cells need width
     syncFpBtn(); saveLayout(); Render.draw();
   });
   syncFpBtn();
@@ -3519,7 +3516,7 @@ function syncUIFromState(){
   document.getElementById('btnVWAP').classList.toggle('active', !!state.indicators.vwap);
   document.getElementById('btnEMA').classList.toggle('active', !!state.indicators.emaOn);
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
-  const map = { fpRows:'fpRows', rlMode:'rlMode', rlSize:'rlSize',
+  const map = { rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
     vwapAnchor:'vwapAnchor', vwapWidth:'vwapWidth',
