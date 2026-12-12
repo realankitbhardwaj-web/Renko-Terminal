@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#131722">
+<meta name="theme-color" content="#080b1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,10 +18,12 @@
   --text:#131722; --muted:#787b86; --green:#089981; --red:#f23645;
   --blue:#2962ff; --teal:#089981; --amber:#ff9800; --purple:#7e57c2;
   --accent:#2962ff; --floatBg:rgba(255,255,255,.92); --halo:rgba(255,255,255,.9);
+  --up:#34d3b3; --down:#d6246e;
 }
 html.dark{
-  --bg:#131722; --panel:#1e222d; --panel2:#2a2e39; --border:#363a45;
-  --text:#d1d4dc; --muted:#868993; --floatBg:rgba(30,34,45,.92); --halo:rgba(19,23,34,.9);
+  --bg:#080b1c; --panel:#0e1230; --panel2:#171c40; --border:#262c55;
+  --text:#e7e9f7; --muted:#8c91b5; --floatBg:rgba(18,22,52,.78); --halo:rgba(8,11,28,.9);
+  --accent:#7461ee;
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
@@ -106,16 +108,16 @@ canvas{display:block; touch-action:none;}
 #app.fs-mode #topbar{display:none;}
 #app.fs-mode #fsInfo{display:flex;}
 /* footprint table (bottom-right of the chart) */
-#fpTable{position:absolute; left:120px; top:30px; z-index:7; pointer-events:none; background:var(--floatBg);
+#fpTable{position:absolute; left:150px; top:30px; z-index:7; pointer-events:none; background:var(--floatBg);
   border:1px solid var(--border); border-radius:6px; padding:1px 3px; box-shadow:0 1px 6px rgba(0,0,0,.10);
   font-size:9px; font-variant-numeric:tabular-nums; line-height:1.25; display:none;}
 #fpTable table{border-collapse:collapse;}
 #fpTable th{color:var(--muted); font-weight:700; font-size:8px; text-align:right; padding:0 3px;}
-#fpTable table{table-layout:fixed; width:118px;}
-#fpTable td{text-align:right; padding:0 3px; font-weight:700; white-space:nowrap; overflow:hidden;}
-#fpTable th:first-child, #fpTable td.l{width:50px;}
+#fpTable table{table-layout:fixed; width:162px;}
+#fpTable td{text-align:right; padding:0 3px; font-weight:700; white-space:nowrap; overflow:visible;}
+#fpTable th:first-child, #fpTable td.l{width:58px;}
 #fpTable td.l{text-align:left; color:var(--muted);}
-#fpTable .b{color:var(--green);} #fpTable .s{color:var(--red);}
+#fpTable .b{color:var(--up);} #fpTable .s{color:var(--down);}
 #fpTable tr.live td.l{color:var(--accent);}
 /* fsInfo sits directly over crosshairInfo's usual top-left spot — push the crosshair
    readout down below it in fullscreen so the two don't stack on top of each other. */
@@ -176,6 +178,72 @@ canvas{display:block; touch-action:none;}
 @media (orientation:landscape) and (max-height:500px){
   #topbar{padding:3px 6px;} .chip-btn{padding:3px 8px; font-size:12px;}
 }
+
+/* ===== MODERN UI LAYER (glass panels, rounded, soft glow) ===== */
+#topbar{padding:8px 12px; gap:8px; border-bottom:1px solid var(--border);}
+html.dark #topbar{background:linear-gradient(180deg,rgba(23,28,64,.92),rgba(12,16,40,.92)); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);}
+.chip-btn{border-radius:999px; padding:6px 13px; transition:background .15s, box-shadow .15s, transform .1s;}
+html.dark .chip-btn{background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.09);}
+.chip-btn.active{background:linear-gradient(135deg,#7461ee,#34a8d3); border-color:transparent; box-shadow:0 0 14px rgba(116,97,238,.45);}
+#topbar select{border-radius:999px; padding:6px 10px;}
+html.dark #topbar select{background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.09);}
+#chartWrap{border-radius:0;}
+html.dark #chartWrap{background:radial-gradient(120% 80% at 20% 0%,#10153a 0%,#080b1c 60%);}
+#crosshairInfo, #fpTable{border-radius:12px; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);}
+html.dark #crosshairInfo, html.dark #fpTable{border-color:rgba(255,255,255,.10); box-shadow:0 6px 24px rgba(0,0,0,.45);}
+#priceLabel{border-radius:6px 0 0 6px;}
+#settingsDrawer{border-radius:18px 0 0 18px; box-shadow:-10px 0 40px rgba(0,0,0,.35);}
+html.dark #settingsDrawer{background:linear-gradient(180deg,#10153a,#0a0d26);}
+.dropdown-panel{border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,.4);}
+html.dark .dropdown-panel{background:rgba(16,20,48,.94); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);}
+#symBox, #colBox{border-radius:16px;}
+.fsBtn{border-radius:12px;}
+.row input[type=number], .row input[type=text], .row select{border-radius:8px;}
+#fsInfo #fsPrice.up, #crosshairInfo .up{color:var(--up);} #fsInfo #fsPrice.dn, #crosshairInfo .dn{color:var(--down);}
+#fsInfo #fsChange.up{color:var(--up); background:rgba(52,211,179,.14);}
+#fsInfo #fsChange.dn{color:var(--down); background:rgba(214,36,110,.16);}
+.led.live{background:var(--up); box-shadow:0 0 8px var(--up);}
+
+/* ===== UI v2: floating glass top bar, glowing price pill, hex backdrop, polished panels ===== */
+#app{background:var(--bg);}
+html.dark #app{background:radial-gradient(130% 70% at 15% 0%,#141a4a 0%,#080b1c 55%);}
+#topbar{margin:8px 10px 6px; border:1px solid var(--border); border-radius:18px; box-shadow:0 8px 28px rgba(0,0,0,.18);}
+html.dark #topbar{border-color:rgba(255,255,255,.08); box-shadow:0 10px 34px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);}
+#topbar .brand{background:linear-gradient(90deg,#34d3b3,#7461ee); -webkit-background-clip:text; background-clip:text; color:transparent; font-weight:800;}
+#main{margin:0 10px 10px; border-radius:18px; border:1px solid var(--border);}
+html.dark #main{border-color:rgba(255,255,255,.07); box-shadow:0 14px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);}
+#chartWrap{border-radius:18px; overflow:hidden;}
+canvas{border-radius:18px;}
+.chip-btn:active{transform:scale(.95); opacity:1;}
+.chip-btn:hover{box-shadow:0 0 0 1px rgba(116,97,238,.45);}
+#priceLabel{padding:4px 10px; font-weight:800; letter-spacing:.2px; transition:background .2s, box-shadow .2s;}
+#fsInfo #fsSymbol{display:inline-block; background:rgba(116,97,238,.16); border:1px solid rgba(116,97,238,.35); color:var(--text);
+  padding:3px 10px; border-radius:999px; text-shadow:none; font-size:10px;}
+#fsInfo #fsPrice{font-size:28px; letter-spacing:-.5px;}
+html.dark #fsInfo #fsPrice.up{text-shadow:0 0 18px rgba(52,211,179,.55);}
+html.dark #fsInfo #fsPrice.dn{text-shadow:0 0 18px rgba(214,36,110,.6);}
+#fsInfo #fsChange{border-radius:999px; padding:3px 9px;}
+#fpTable{padding:4px 6px; border-radius:14px;}
+#fpTable th{border-bottom:1px solid var(--border); padding-bottom:2px;}
+#fpTable tr td{padding-top:1px; padding-bottom:1px;}
+#fpTable tr.live{background:linear-gradient(90deg,rgba(116,97,238,.22),rgba(52,211,179,.08),transparent);}
+#fpTable tr:nth-child(even):not(.live){background:rgba(128,140,255,.05);}
+.row{border-radius:8px; padding:5px 6px; transition:background .15s;}
+.row:hover{background:rgba(128,140,255,.07);}
+#settingsDrawer{transition:right .28s cubic-bezier(.2,.8,.2,1);}
+#settingsDrawer h3{font-size:15px; font-weight:800; background:linear-gradient(90deg,#34d3b3,#7461ee); -webkit-background-clip:text; background-clip:text; color:transparent;}
+#settingsDrawer h4{letter-spacing:.8px; border-top:1px solid var(--border);}
+.toggle{width:38px; height:20px;} .toggle .dot{width:16px; height:16px;} .toggle.on .dot{left:19px;}
+.toggle.on{background:linear-gradient(135deg,rgba(116,97,238,.5),rgba(52,211,179,.4)); border-color:transparent;}
+.toggle.on .dot{background:#fff;}
+#addEma{background:linear-gradient(135deg,#7461ee,#34a8d3); border-radius:999px; padding:5px 12px;}
+#symList .symRow:active, #symList .symRow.sel{background:linear-gradient(90deg,#7461ee,#34a8d3);}
+#symSearch{border-radius:999px; padding:10px 14px;}
+::-webkit-scrollbar-thumb{background:rgba(128,140,255,.3);}
+#app.fs-mode #main{margin:0; border:none; border-radius:0; box-shadow:none;}
+#app.fs-mode #chartWrap, #app.fs-mode canvas{border-radius:0;}
+@keyframes popIn{from{opacity:0; transform:translateY(-6px) scale(.98);} to{opacity:1; transform:none;}}
+.dropdown-panel:not(.hidden){animation:popIn .16s ease-out;}
 </style>
 </head>
 <body>
@@ -283,6 +351,8 @@ canvas{display:block; touch-action:none;}
     </div>
     <div class="row">ATR Period <input type="number" id="stPeriod" value="10"></div>
     <div class="row">Multiplier <input type="number" id="stMult" value="3.0" step="0.1"></div>
+    <div class="row">Up (Buy) Color <input type="color" id="colorStUp" value="#34d3b3"></div>
+    <div class="row">Down (Sell) Color <input type="color" id="colorStDown" value="#7461ee"></div>
     <div class="row">Line Thickness <input type="number" id="stLineWidth" value="1.8" step="0.2" min="0.5" max="6"></div>
     <div class="row">Line Style
       <select id="stLineStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
@@ -350,8 +420,8 @@ canvas{display:block; touch-action:none;}
 
     <h4>Appearance</h4>
     <div class="row">Dark Mode <input type="checkbox" id="darkModeToggle"></div>
-    <div class="row">Up Color <input type="color" id="colorUp" value="#089981"></div>
-    <div class="row">Down Color <input type="color" id="colorDown" value="#f23645"></div>
+    <div class="row">Up Color <input type="color" id="colorUp" value="#34d3b3"></div>
+    <div class="row">Down Color <input type="color" id="colorDown" value="#d6246e"></div>
     <div class="row" style="display:none">Renko Line Up Color <input type="color" id="colorRenkoLine" value="#2962ff"></div>
     <div class="row" style="display:none">Renko Line Down Color <input type="color" id="colorRenkoLineDown" value="#ff9800"></div>
     <div class="row">Drawing Line Color (H/V lines) <input type="color" id="colorDrawLine" value="#f5a623"></div>
@@ -493,14 +563,14 @@ const state = {
     stPeriod: 10, stMult: 3.0, stSource: 'close',       // classic Supertrend defaults
     vwapAnchor: 'day', vwapWidth: 2, vwapColor: '#7e57c2', // VWAP indicator
     boLookback: 20, boSample: 200,
-    colors: { up: '#089981', down: '#f23645', renkoLine: '#2962ff', renkoLineDown: '#ff9800', emaFillUp: '#089981', emaFillDown: '#f23645', emaBuy: '#089981', emaSell: '#f23645', drawLine: '#f5a623', sessionBreak: '#787b86' }, // user-customizable chart colors
+    colors: { up: '#34d3b3', down: '#d6246e', stUp: '#34d3b3', stDown: '#7461ee', renkoLine: '#2962ff', renkoLineDown: '#ff9800', emaFillUp: '#089981', emaFillDown: '#f23645', emaBuy: '#089981', emaSell: '#f23645', drawLine: '#f5a623', sessionBreak: '#787b86' }, // user-customizable chart colors
     sbIntervalHours: 1, // session-break vertical line every N hours (only used when sbIntervalEnabled is true)
     sbIntervalEnabled: true, // turn the N-hour interval lines on/off independently of custom times
     sbCustomTimes: [], // extra daily times, "HH:MM" 24h local, e.g. ["09:15","15:30"]
     lineWidth: 1.6, lineStyle: 'solid',       // Renko Line overlay style
     stLineWidth: 1.8, stLineStyle: 'solid'    // Supertrend line style — independent of Renko Line
   },
-  theme: 'light' // 'light' | 'dark'
+  theme: 'dark' // 'light' | 'dark'
 };
 
 /* ---------------------------------------------------------------------
@@ -1949,7 +2019,18 @@ const Render = {
   draw(){
     const ctx = this.ctx;
     ctx.clearRect(0,0,this.w,this.h);
-    ctx.fillStyle = state.theme==='dark' ? '#131722' : '#ffffff'; ctx.fillRect(0,0,this.w,this.h);
+    if (state.theme==='dark'){
+      const bg = ctx.createLinearGradient(0,0,0,this.h); bg.addColorStop(0,'#0d1236'); bg.addColorStop(1,'#060919');
+      ctx.fillStyle = bg;
+    } else ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0,0,this.w,this.h);
+    if (state.theme==='dark'){
+      const hp = this.hexPattern(ctx);
+      if (hp){ ctx.fillStyle = hp; ctx.fillRect(0,0,this.w,this.h);
+        const fade = ctx.createLinearGradient(0,0,this.w,this.h);
+        fade.addColorStop(0,'rgba(6,9,25,0)'); fade.addColorStop(1,'rgba(6,9,25,.9)');
+        ctx.fillStyle = fade; ctx.fillRect(0,0,this.w,this.h); }
+    }
 
     const series = state.chartType==='renko' ? state.classicRenkoBricks : state.candles;
     if (!series.length) return;
@@ -2020,12 +2101,14 @@ const Render = {
       const ly = yToPx(lastPrice);
       ctx.save();
       ctx.strokeStyle = lastPrice >= lastBrickClose ? state.settings.colors.up : state.settings.colors.down;
-      ctx.lineWidth = 1; ctx.setLineDash([4,3]);
+      ctx.lineWidth = 1.2; ctx.setLineDash([5,4]);
+      if (state.theme==='dark'){ ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 6; }
       ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(this.w-this.padRight, ly); ctx.stroke();
       ctx.restore();
     }
     this.drawPriceScale(ctx, min, max, yToPx, lastPrice);
     this.drawTimeAxis(ctx, series, startIdx, endIdx, xToPx);
+    this._priceUp = lastPrice >= lastBrickClose;
     this.updatePriceLabel(lastPrice, yToPx);
     if (state.indicators.breakoutStats && state.chartType!=='renko'){
       Overlays.drawBreakoutBadges(ctx, this.w-this.padRight, yToPx(lastPrice));
@@ -2095,7 +2178,7 @@ const Render = {
     const plotRight = this.w - this.padRight;
 
     ctx.save();
-    ctx.strokeStyle = '#787b86'; ctx.lineWidth = 1;
+    ctx.strokeStyle = state.theme==='dark' ? 'rgba(160,170,255,.5)' : '#787b86'; ctx.lineWidth = 1;
     ctx.setLineDash([4,4]);
     // vertical line snapped to the nearest bar
     ctx.beginPath(); ctx.moveTo(vx, this.padTop); ctx.lineTo(vx, plotBottom); ctx.stroke();
@@ -2105,7 +2188,7 @@ const Render = {
 
     // price label on the right axis
     const price = max - (ch.y-this.padTop)/(plotBottom-this.padTop)*(max-min);
-    ctx.fillStyle = '#131722'; ctx.fillRect(plotRight, ch.y-9, this.padRight, 18);
+    ctx.fillStyle = '#171c40'; ctx.fillRect(plotRight, ch.y-9, this.padRight, 18);
     ctx.fillStyle = '#ffffff'; ctx.font='10px sans-serif'; ctx.textAlign='left';
     ctx.fillText(fmt(price), plotRight+4, ch.y+3);
 
@@ -2137,7 +2220,7 @@ const Render = {
       const label = CFG.tfMs[state.tf] >= 86400000 ? fmtDateIST(bar.t) : fmtTimeIST(bar.t, CFG.tfMs[state.tf]<60000);
       ctx.font='10px sans-serif';
       const tw = ctx.measureText(label).width + 12;
-      ctx.fillStyle = '#131722'; ctx.fillRect(vx-tw/2, plotBottom, tw, 18);
+      ctx.fillStyle = '#171c40'; ctx.fillRect(vx-tw/2, plotBottom, tw, 18);
       ctx.fillStyle = '#ffffff'; ctx.textAlign='center';
       ctx.fillText(label, vx, plotBottom+13);
     }
@@ -2145,7 +2228,7 @@ const Render = {
   },
 
   drawGrid(ctx, min, max, yToPx){
-    ctx.strokeStyle = state.theme==='dark' ? '#242832' : '#eef0f3'; ctx.lineWidth=1;
+    ctx.strokeStyle = state.theme==='dark' ? 'rgba(120,130,210,.10)' : '#eef0f3'; ctx.lineWidth=1;
     for (let i=0;i<=5;i++){
       const price = min + (max-min)*i/5;
       const y = yToPx(price);
@@ -2208,7 +2291,7 @@ const Render = {
       // footprint view: the forming brick is a dashed hollow box with the volume traded so far inside it
       const col = g.dir>0 ? state.settings.colors.up : state.settings.colors.down;
       ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([4,3]);
-      ctx.strokeRect(x-bw/2+0.5, yTop+0.5, bw-1, Math.max(2, yBot-yTop-1)); ctx.restore();
+      { const hh = Math.max(2, yBot-yTop-1); this.rrPath(ctx, x-bw/2+0.5, yTop+0.5, bw-1, hh, this.brickRadius(bw,hh)); ctx.stroke(); } ctx.restore();
       const p = ClassicRenko.pend;
       if (p){
         let sell = 0, buy = 0;
@@ -2220,9 +2303,11 @@ const Render = {
       return;
     }
     ctx.save();
-    ctx.globalAlpha = 0.4; // faded colour for the live brick
+    ctx.globalAlpha = 0.5; // faded colour for the live brick
     ctx.fillStyle = g.dir>0 ? state.settings.colors.up : state.settings.colors.down;
-    ctx.fillRect(x-bw/2, yTop, bw+0.5, Math.max(2, yBot-yTop));
+    if (state.theme==='dark'){ ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 16; }
+    { const bwi = Math.max(2, bw-1), hh = Math.max(2, yBot-yTop-1);
+      this.rrPath(ctx, x-bw/2+0.5, yTop+0.5, bwi, hh, this.brickRadius(bwi,hh)); ctx.fill(); }
     ctx.restore();
   },
 
@@ -2249,13 +2334,43 @@ const Render = {
     const top = yToPx(Math.max(b.o,b.c)), bot = yToPx(Math.min(b.o,b.c));
     ctx.save();
     ctx.strokeStyle = b.dir>=0 ? col.up : col.down; ctx.lineWidth = 1.5; ctx.setLineDash([]);
-    ctx.strokeRect(left+0.5, top+0.5, bw-1, Math.max(1, bot-top-1));
+    { const hh = Math.max(2, bot-top-1); this.rrPath(ctx, left+0.5, top+0.5, bw-1, hh, this.brickRadius(bw,hh)); ctx.stroke(); }
     ctx.restore();
     if (!fp) return;
     let sell = 0, buy = 0;
     for (const k in fp.m){ sell += fp.m[k][0]; buy += fp.m[k][1]; }
     this.drawFpText(ctx, x, bw, top, bot, sell, buy);
   },
+  // lighten (amt>0) / darken (amt<0) a #rrggbb colour — for the brick gradient
+  shade(hex, amt){
+    const c = this._shadeCache || (this._shadeCache = {}), k = hex+'|'+amt;
+    if (c[k]) return c[k];
+    const n = parseInt(String(hex).replace('#','').padEnd(6,'0').slice(0,6),16);
+    let r=(n>>16)&255, g=(n>>8)&255, b=n&255; const t = amt<0 ? 0 : 255, a = Math.abs(amt);
+    r=Math.round(r+(t-r)*a); g=Math.round(g+(t-g)*a); b=Math.round(b+(t-b)*a);
+    return (c[k] = 'rgb('+r+','+g+','+b+')');
+  },
+  // faint hexagon lattice behind the bricks (dark mode only) — echoes the reference design
+  hexPattern(ctx){
+    if (this._hexPat) return this._hexPat;
+    const cv = document.createElement('canvas'); cv.width = 18; cv.height = 30;
+    const g = cv.getContext('2d'); g.strokeStyle = 'rgba(130,145,255,.085)'; g.lineWidth = 1;
+    [[0,0],[18,0],[9,15],[-9,15],[27,15],[0,30],[18,30]].forEach(([cx,cy])=>{
+      g.beginPath(); g.moveTo(cx,cy-10); g.lineTo(cx+9,cy-5); g.lineTo(cx+9,cy+5); g.lineTo(cx,cy+10); g.lineTo(cx-9,cy+5); g.lineTo(cx-9,cy-5); g.closePath(); g.stroke();
+    });
+    return (this._hexPat = ctx.createPattern(cv,'repeat'));
+  },
+  // rounded-rect path (all four corners) — used for Renko bricks
+  rrPath(ctx, x, y, w, h, r){
+    r = Math.max(0, Math.min(r, w/2, h/2));
+    ctx.beginPath();
+    ctx.moveTo(x+r, y); ctx.lineTo(x+w-r, y); ctx.arcTo(x+w, y, x+w, y+r, r);
+    ctx.lineTo(x+w, y+h-r); ctx.arcTo(x+w, y+h, x+w-r, y+h, r);
+    ctx.lineTo(x+r, y+h); ctx.arcTo(x, y+h, x, y+h-r, r);
+    ctx.lineTo(x, y+r); ctx.arcTo(x, y, x+r, y, r);
+    ctx.closePath();
+  },
+  brickRadius(w, h){ return Math.min(4, w*0.22, h*0.3); },
   drawRenko(ctx, visible, startIdx, xToPx, yToPx, renderPxPerBar){
     // Edge-to-edge solid boxes, width fixed to the column spacing we already committed to
     // above — no per-brick self-referential sizing, so this can never explode or collapse.
@@ -2276,10 +2391,18 @@ const Render = {
       if (fpMode){
         // footprint view = hollow bricks (outline only); bricks formed before the page was opened have no volume inside
         ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1.5; ctx.setLineDash([]);
-        ctx.strokeRect(x-bw/2+0.5, yTop+0.5, bw-1, Math.max(1,yBot-yTop-1));
+        const hh = Math.max(2,yBot-yTop-1);
+        this.rrPath(ctx, x-bw/2+0.5, yTop+0.5, Math.max(2,bw-1), hh, this.brickRadius(bw,hh)); ctx.stroke();
         return;
       }
-      ctx.fillRect(x-bw/2, yTop, bw+0.5, Math.max(1,yBot-yTop)); // +0.5 closes hairline seams
+      { // rounded brick with a hairline gap between neighbours
+        const bwi = Math.max(2, bw-1), hh = Math.max(2, yBot-yTop-1);
+        const base = up ? state.settings.colors.up : state.settings.colors.down;
+        const gr = ctx.createLinearGradient(0, yTop, 0, yTop+hh);
+        gr.addColorStop(0, this.shade(base, .16)); gr.addColorStop(1, this.shade(base, -.14));
+        ctx.fillStyle = gr;
+        this.rrPath(ctx, x-bw/2+0.5, yTop+0.5, bwi, hh, this.brickRadius(bwi,hh)); ctx.fill();
+      }
     });
   },
 
@@ -2397,9 +2520,15 @@ const Render = {
     el.style.display='block';
     el.style.top = (yToPx(price)-8)+'px';
     el.textContent = fmt(price);
+    const up = this._priceUp !== false, col = up ? state.settings.colors.up : state.settings.colors.down;
+    el.style.background = 'linear-gradient(135deg,'+this.shade(col,.1)+','+this.shade(col,-.12)+')';
+    el.style.color = up ? '#04141a' : '#ffffff';
+    el.style.boxShadow = '0 0 14px '+col+'88';
   }
 };
 
+// Supertrend colours — independent of the Renko brick colours (fallback to them if unset)
+function stCol(){ const c = state.settings.colors; return { up: c.stUp || c.up, down: c.stDown || c.down }; }
 function nearestCandleIndex(t){
   // binary search: last candle index with time <= t (used to map Renko-brick x-positions
   // back onto the time-based indicator series so overlays can be drawn on the Renko chart too)
@@ -2600,14 +2729,14 @@ const Overlays = {
       if (line[i]==null) continue;
       const x=xToPx(i), y=yToPx(line[i]);
       if (prevX!=null && dir[i]===dir[i-1]){
-        ctx.strokeStyle = dir[i]===1 ? state.settings.colors.up : state.settings.colors.down;
+        ctx.strokeStyle = dir[i]===1 ? stCol().up : stCol().down;
         ctx.beginPath(); ctx.moveTo(prevX,prevY); ctx.lineTo(x,y); ctx.stroke();
       }
       prevX=x; prevY=y;
       // Buy/Sell label at each flip, with a small triangle marker
       if (i>0 && dir[i]!==dir[i-1] && candles[i]){
         const bull = dir[i]===1;
-        const color = bull ? state.settings.colors.up : state.settings.colors.down;
+        const color = bull ? stCol().up : stCol().down;
         const my = bull ? yToPx(candles[i].l)+16 : yToPx(candles[i].h)-16;
         ctx.fillStyle = color; ctx.beginPath();
         if (bull){ ctx.moveTo(x,my-6); ctx.lineTo(x-5,my+3); ctx.lineTo(x+5,my+3); }
@@ -2629,13 +2758,13 @@ const Overlays = {
       const b = bricks[i-startIdx];
       const x=xToPx(i), y=yToPx(line[i]);
       if (prevX!=null && dir[i]===dir[i-1]){
-        ctx.strokeStyle = dir[i]===1 ? state.settings.colors.up : state.settings.colors.down;
+        ctx.strokeStyle = dir[i]===1 ? stCol().up : stCol().down;
         ctx.beginPath(); ctx.moveTo(prevX,prevY); ctx.lineTo(x,y); ctx.stroke();
       }
       prevX=x; prevY=y;
       if (i>0 && dir[i]!==dir[i-1] && b){
         const bull = dir[i]===1;
-        const color = bull ? state.settings.colors.up : state.settings.colors.down;
+        const color = bull ? stCol().up : stCol().down;
         const my = bull ? yToPx(Math.min(b.o,b.c))+16 : yToPx(Math.max(b.o,b.c))-16;
         ctx.fillStyle = color; ctx.beginPath();
         if (bull){ ctx.moveTo(x,my-6); ctx.lineTo(x-5,my+3); ctx.lineTo(x+5,my+3); }
@@ -3256,7 +3385,7 @@ function bindUI(){
     saveLayout();
     Render.draw();
   };
-  const colorInputs = { colorUp:'up', colorDown:'down', colorRenkoLine:'renkoLine', colorDrawLine:'drawLine', colorRenkoLineDown:'renkoLineDown', colorEmaFillUp:'emaFillUp', colorEmaFillDown:'emaFillDown', colorEmaBuy:'emaBuy', colorEmaSell:'emaSell' };
+  const colorInputs = { colorUp:'up', colorDown:'down', colorStUp:'stUp', colorStDown:'stDown', colorRenkoLine:'renkoLine', colorDrawLine:'drawLine', colorRenkoLineDown:'renkoLineDown', colorEmaFillUp:'emaFillUp', colorEmaFillDown:'emaFillDown', colorEmaBuy:'emaBuy', colorEmaSell:'emaSell' };
   Object.entries(colorInputs).forEach(([elId,key])=>{
     document.getElementById(elId).onchange = e=>{
       state.settings.colors[key] = e.target.value;
@@ -3265,7 +3394,7 @@ function bindUI(){
     };
   });
   document.getElementById('btnResetColors').onclick = ()=>{
-    state.settings.colors = { up: '#089981', down: '#f23645', renkoLine: '#2962ff', renkoLineDown: '#ff9800', emaFillUp: '#089981', emaFillDown: '#f23645', emaBuy: '#089981', emaSell: '#f23645' };
+    state.settings.colors = { up: '#34d3b3', down: '#d6246e', stUp: '#34d3b3', stDown: '#7461ee', renkoLine: '#2962ff', renkoLineDown: '#ff9800', emaFillUp: '#089981', emaFillDown: '#f23645', emaBuy: '#089981', emaSell: '#f23645' };
     state.settings.lineWidth = 1.6; state.settings.lineStyle = 'solid';
     state.settings.stLineWidth = 1.8; state.settings.stLineStyle = 'solid';
     state.indicators.ema = [ { period:9, color:'#f5a623', on:true, width:1.3, style:'solid' }, { period:20, color:'#3b82f6', on:true, width:1.3, style:'solid' }, { period:50, color:'#a78bfa', on:true, width:1.3, style:'solid' }, { period:200, color:'#dc2626', on:true, width:1.3, style:'solid' } ];
@@ -3407,7 +3536,7 @@ function updateFpTable(){
     const r = pr.getBoundingClientRect(), w = wrap.getBoundingClientRect();
     if (r.width > 0){
       // ratchet: only ever move right (a longer price pushes it), so it never jitters while the price ticks
-      const want = Math.round(r.right - w.left + 8);
+      const want = Math.round(r.right - w.left + 34); // +34px: table thoda right shifted
       if (!(_fpLeft >= want)) _fpLeft = want;
       box.style.left = _fpLeft + 'px'; box.style.top = Math.max(0, Math.round(r.top - w.top - 2)) + 'px';
     }
@@ -3564,6 +3693,12 @@ function loadLayout(){
     if (saved.settings) Object.assign(state.settings, saved.settings);
     if (saved.settings && saved.settings.colors) Object.assign(state.settings.colors, saved.settings.colors);
     if (saved.theme==='dark' || saved.theme==='light') state.theme = saved.theme;
+    try{ if (!localStorage.getItem('ankitV4_fx4')){ // one-time: dark-pink Renko down brick; Supertrend keeps its own green/violet
+      state.settings.colors.down = '#d6246e'; state.settings.colors.stUp = '#34d3b3'; state.settings.colors.stDown = '#7461ee'; localStorage.setItem('ankitV4_fx4','1');
+    } }catch(e){}
+    try{ if (!localStorage.getItem('ankitV4_fx3')){ // one-time: new green/violet brick colours + modern dark theme
+      state.settings.colors.up = '#34d3b3'; state.settings.colors.down = '#d6246e'; state.settings.colors.stUp = '#34d3b3'; state.settings.colors.stDown = '#7461ee'; state.theme = 'dark'; localStorage.setItem('ankitV4_fx3','1'); localStorage.setItem('ankitV4_fx2','1');
+    } }catch(e){}
     try{ if (!localStorage.getItem('ankitV4_fx2')){ state.theme = 'light'; localStorage.setItem('ankitV4_fx2','1'); } }catch(e){} // one-time: back to the original light look
     if (saved.drawings && Array.isArray(saved.drawings.hLines) && Array.isArray(saved.drawings.vLines)) state.drawings = saved.drawings;
   } catch(e){ /* corrupt/blocked storage — just start fresh */ }
@@ -3591,6 +3726,8 @@ function syncUIFromState(){
   });
   document.getElementById('colorUp').value = state.settings.colors.up;
   document.getElementById('colorDown').value = state.settings.colors.down;
+  document.getElementById('colorStUp').value = state.settings.colors.stUp || state.settings.colors.up;
+  document.getElementById('colorStDown').value = state.settings.colors.stDown || state.settings.colors.down;
   document.getElementById('colorRenkoLine').value = state.settings.colors.renkoLine;
   document.getElementById('colorDrawLine').value = state.settings.colors.drawLine;
   document.getElementById('sbIntervalHours').value = state.settings.sbIntervalHours;
