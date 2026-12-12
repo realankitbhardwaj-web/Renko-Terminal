@@ -189,7 +189,6 @@ canvas{display:block; touch-action:none;}
     <div class="spacer"></div>
     <span id="status"><span class="led" id="ledDot"></span></span>
     <button class="chip-btn" id="btnSettings">⚙ Settings</button>
-    <button class="chip-btn" id="btnDual" title="Open two charts with different box sizes">◫ Dual</button>
   </div>
 
   <div id="main">
@@ -2945,7 +2944,6 @@ function bindUI(){
     let tries = 0;
     const goFs = ()=>{
       if (document.fullscreenElement || tries++ >= 3){ if (document.fullscreenElement || tries>=3) document.removeEventListener('pointerup', goFs, true); return; }
-      if (PANE_ID){ try{ parent.postMessage('rt-fullscreen','*'); }catch(e){} return; } // dual view: the outer page goes fullscreen
       const el = document.documentElement;
       if (el.requestFullscreen) el.requestFullscreen({ navigationUI:'hide' }).catch(()=>{});
     };
@@ -3487,53 +3485,7 @@ async function loadSymbolAndTf(){
    localStorage works normally here and is the right tool for "remember
    my settings" instead of re-configuring everything on every reload.
    --------------------------------------------------------------------- */
-// ?pane=A / ?pane=B (used by dual.html) gives each split-screen chart its own saved settings.
-const PANE_ID = (new URLSearchParams(location.search).get('pane') || '').replace(/\W/g,'');
-const LAYOUT_KEY = 'ankitV4_layout_v1' + (PANE_ID ? '_' + PANE_ID : '');
-// ?mirror=A (dual view, "same box" on): this pane copies symbol, timeframe and brick-size settings from pane A,
-// so a plain-Renko pane and a Footprint pane always build exactly the same bricks.
-const MIRROR_ID = (new URLSearchParams(location.search).get('mirror') || '').replace(/\W/g,'');
-const MIRROR_KEY = MIRROR_ID ? 'ankitV4_layout_v1_' + MIRROR_ID : null;
-const BOX_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor'];
-function readMirror(){
-  if (!MIRROR_KEY) return null;
-  try{ return JSON.parse(localStorage.getItem(MIRROR_KEY) || 'null'); }catch(e){ return null; }
-}
-function applyMirror(src){
-  if (!src) return false;
-  let changed = false;
-  if (src.symbol && src.symbol !== state.symbol){ state.symbol = src.symbol; changed = true; }
-  if (src.tf && src.tf !== state.tf){ state.tf = src.tf; changed = true; }
-  if (src.settings) for (const k of BOX_KEYS){
-    if (src.settings[k] !== undefined && src.settings[k] !== state.settings[k]){ state.settings[k] = src.settings[k]; changed = true; }
-  }
-  return changed;
-}
-if (MIRROR_KEY) window.addEventListener('storage', function(e){
-  if (e.key !== MIRROR_KEY) return;
-  const before = JSON.stringify([state.symbol, state.tf, BOX_KEYS.map(k=>state.settings[k])]);
-  applyMirror(readMirror());
-  const after = JSON.stringify([state.symbol, state.tf, BOX_KEYS.map(k=>state.settings[k])]);
-  if (before !== after){ try{ saveLayout(); }catch(_){} location.reload(); } // simplest safe way to rebuild with the new symbol/box
-});
-document.addEventListener('DOMContentLoaded', function(){
-  var b = document.getElementById('btnDual');
-  if (!b) return;
-  if (!PANE_ID) b.addEventListener('click', function(){ location.href = 'dual.html'; });
-  else b.style.display = 'none';   // already inside the dual view
-  const fb = document.getElementById('btnFP');
-  if (fb) fb.addEventListener('click', function(){
-    state.settings.fpOn = !state.settings.fpOn;
-    if (state.settings.fpOn && state.pxPerBar < 40) state.pxPerBar = 40; // footprint cells need width
-    syncFpBtn(); saveLayout(); Render.draw();
-  });
-  syncFpBtn();
-});
-function syncFpBtn(){
-  const fb = document.getElementById('btnFP'); if (!fb) return;
-  fb.textContent = state.settings.fpOn ? '▦ Footprint' : '▭ Renko';
-  fb.classList.toggle('active', !!state.settings.fpOn);
-}
+const LAYOUT_KEY = 'ankitV4_layout_v1';
 function saveLayout(){
   try{
     localStorage.setItem(LAYOUT_KEY, JSON.stringify({
@@ -3546,8 +3498,7 @@ function saveLayout(){
 }
 function loadLayout(){
   try{
-    // a pane that has no saved layout yet starts from the main (non-pane) saved layout
-    const raw = localStorage.getItem(LAYOUT_KEY) || (PANE_ID ? localStorage.getItem('ankitV4_layout_v1') : null);
+    const raw = localStorage.getItem(LAYOUT_KEY);
     if (!raw) return;
     const saved = JSON.parse(raw);
     if (saved.symbol){
@@ -3566,7 +3517,6 @@ function loadLayout(){
     if (saved.settings) Object.assign(state.settings, saved.settings);
     if (saved.settings && saved.settings.colors) Object.assign(state.settings.colors, saved.settings.colors);
     if (saved.theme==='dark' || saved.theme==='light') state.theme = saved.theme;
-    applyMirror(readMirror());
     if (saved.drawings && Array.isArray(saved.drawings.hLines) && Array.isArray(saved.drawings.vLines)) state.drawings = saved.drawings;
   } catch(e){ /* corrupt/blocked storage — just start fresh */ }
 }
