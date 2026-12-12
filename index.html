@@ -2166,6 +2166,26 @@ const Render = {
     const bw = renderPxPerBar;
     const x = xToPx(idx);
     const yTop = yToPx(Math.max(g.o,g.c)), yBot = yToPx(Math.min(g.o,g.c));
+    if (state.settings.fpOn){
+      // footprint view: forming brick is a dashed hollow box with the volume traded so far inside it
+      const col = g.dir>0 ? state.settings.colors.up : state.settings.colors.down;
+      const p = ClassicRenko.pend;
+      if (p && p.rs > 0){
+        const lo = Math.min(g.o,g.c), hi = Math.max(g.o,g.c);
+        const kLo = Math.floor(lo/p.rs + 1e-9), kHi = Math.max(kLo, Math.ceil(hi/p.rs - 1e-9) - 1);
+        const m = {}; let any = false;
+        for (const key in p.m){ let k = +key; if (k < kLo) k = kLo; else if (k > kHi) k = kHi; const c = m[k] || (m[k]=[0,0]); c[0]+=p.m[key][0]; c[1]+=p.m[key][1]; any = true; }
+        if (any){
+          let mv = 1; for (const key in m){ mv = Math.max(mv, m[key][0], m[key][1]); }
+          ctx.save(); ctx.globalAlpha = 0.75;
+          try{ this.drawFootprintBrick(ctx, { o:g.o, c:g.c, dir:g.dir, fp:{ rs:p.rs, kLo, kHi, m } }, xToPx(idx), bw, yToPx, mv); }catch(e){}
+          ctx.restore();
+        }
+      }
+      ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([4,3]);
+      ctx.strokeRect(x-bw/2+0.5, yTop+0.5, bw-1, Math.max(2, yBot-yTop-1)); ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 0.4; // faded colour for the live brick
     ctx.fillStyle = g.dir>0 ? state.settings.colors.up : state.settings.colors.down;
@@ -2187,7 +2207,7 @@ const Render = {
     for (let k=fp.kLo; k<=fp.kHi; k++){
       const cell = fp.m[k] || [0,0];
       const yT = yToPx((k+1)*fp.rs), yB = yToPx(k*fp.rs), h = Math.max(1, yB-yT);
-      const aS = 0.10 + 0.80*Math.min(1, cell[0]/maxV), aB = 0.10 + 0.80*Math.min(1, cell[1]/maxV);
+      const aS = 0.06 + 0.70*Math.min(1, cell[0]/maxV), aB = 0.06 + 0.70*Math.min(1, cell[1]/maxV);
       ctx.fillStyle = `rgba(${R[0]},${R[1]},${R[2]},${aS})`; ctx.fillRect(left, yT, half, h);
       ctx.fillStyle = `rgba(${G[0]},${G[1]},${G[2]},${aB})`; ctx.fillRect(x, yT, half+0.5, h);
       if (showNum){
@@ -2218,9 +2238,13 @@ const Render = {
       if (fpMode && b.fp){ try{ this.drawFootprintBrick(ctx, b, x, bw, yToPx, maxV); return; }catch(e){ console.error('footprint draw failed', e); } }
       ctx.fillStyle = up ? state.settings.colors.up : state.settings.colors.down;
       const yTop = yToPx(Math.max(b.o,b.c)), yBot = yToPx(Math.min(b.o,b.c));
-      if (fpMode) ctx.globalAlpha = 0.28; // no trade data for this brick (formed before the page was opened)
+      if (fpMode){
+        // footprint view = hollow bricks (outline only); bricks formed before the page was opened have no volume inside
+        ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+        ctx.strokeRect(x-bw/2+0.5, yTop+0.5, bw-1, Math.max(1,yBot-yTop-1));
+        return;
+      }
       ctx.fillRect(x-bw/2, yTop, bw+0.5, Math.max(1,yBot-yTop)); // +0.5 closes hairline seams
-      ctx.globalAlpha = 1;
     });
   },
 
