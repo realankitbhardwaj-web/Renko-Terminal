@@ -784,7 +784,7 @@ function onTick(price, t, qty, isBuy){
   if (!isFinite(price)) return;
   noteData();
   state.livePrice = price;
-  if (qty > 0) ClassicRenko.addTrade(price, qty, isBuy); // footprint volume (before the brick-forming ingest below)
+  if (qty > 0){ try{ ClassicRenko.addTrade(price, qty, isBuy); }catch(e){} } // footprint volume (can never block brick forming)
   const lc = ClassicRenko.lastClose, rc = RenkoEngine.lastClose;
   const tt = t || Date.now();
   RenkoEngine.ingest(price, tt);
@@ -2191,7 +2191,7 @@ const Render = {
       const i = startIdx+k;
       const x = xToPx(i);
       const up = b.dir>=0;
-      if (fpMode && b.fp){ this.drawFootprintBrick(ctx, b, x, bw, yToPx, maxV); return; }
+      if (fpMode && b.fp){ try{ this.drawFootprintBrick(ctx, b, x, bw, yToPx, maxV); return; }catch(e){ console.error('footprint draw failed', e); } }
       ctx.fillStyle = up ? state.settings.colors.up : state.settings.colors.down;
       const yTop = yToPx(Math.max(b.o,b.c)), yBot = yToPx(Math.min(b.o,b.c));
       ctx.fillRect(x-bw/2, yTop, bw+0.5, Math.max(1,yBot-yTop)); // +0.5 closes hairline seams
