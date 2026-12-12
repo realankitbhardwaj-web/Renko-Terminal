@@ -4,16 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
 <title>Ankit V4 Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#ffffff; --panel:#f8f9fb; --panel2:#f1f3f6; --border:#e0e3eb;
-  --text:#131722; --muted:#787b86; --green:#089981; --red:#f23645;
-  --blue:#2962ff; --teal:#089981; --amber:#ff9800; --purple:#7e57c2;
-  --accent:#2962ff; --floatBg:rgba(255,255,255,.92); --halo:rgba(255,255,255,.9);
+  --bg:#f3f6fc; --panel:#ffffff; --panel2:#eef2fa; --border:#d5deef;
+  --text:#101828; --muted:#6b7a99; --green:#00a37f; --red:#f23645;
+  --blue:#2962ff; --teal:#00a37f; --amber:#ff9800; --purple:#7e57c2;
+  --accent:#2563ff; --accent2:#7c4dff; --glow:rgba(37,99,255,.35);
+  --floatBg:rgba(255,255,255,.88); --halo:rgba(255,255,255,.9);
 }
 html.dark{
-  --bg:#131722; --panel:#1e222d; --panel2:#2a2e39; --border:#363a45;
-  --text:#d1d4dc; --muted:#868993; --floatBg:rgba(30,34,45,.92); --halo:rgba(19,23,34,.9);
+  --bg:#060a13; --panel:rgba(12,18,34,.82); --panel2:rgba(26,38,66,.62); --border:rgba(0,229,255,.16);
+  --text:#dbe7ff; --muted:#7e8fb0; --green:#00e0a4; --red:#ff4d6a;
+  --accent:#00e5ff; --accent2:#8a5cff; --glow:rgba(0,229,255,.45);
+  --floatBg:rgba(10,16,32,.86); --halo:rgba(6,10,19,.9);
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
@@ -98,12 +103,12 @@ canvas{display:block; touch-action:none;}
 #app.fs-mode #topbar{display:none;}
 #app.fs-mode #fsInfo{display:flex;}
 /* footprint table (bottom-right of the chart) */
-#fpTable{position:absolute; right:64px; bottom:32px; z-index:7; pointer-events:none; background:var(--floatBg);
-  border:1px solid var(--border); border-radius:8px; padding:4px 6px; box-shadow:0 2px 10px rgba(0,0,0,.12);
-  font-size:11px; font-variant-numeric:tabular-nums; line-height:1.35; display:none;}
+#fpTable{position:absolute; left:120px; top:30px; z-index:7; pointer-events:none; background:var(--floatBg);
+  border:1px solid var(--border); border-radius:6px; padding:1px 3px; box-shadow:0 1px 6px rgba(0,0,0,.10);
+  font-size:9px; font-variant-numeric:tabular-nums; line-height:1.25; display:none;}
 #fpTable table{border-collapse:collapse;}
-#fpTable th{color:var(--muted); font-weight:700; font-size:10px; text-align:right; padding:0 4px;}
-#fpTable td{text-align:right; padding:1px 4px; font-weight:700;}
+#fpTable th{color:var(--muted); font-weight:700; font-size:8px; text-align:right; padding:0 3px;}
+#fpTable td{text-align:right; padding:0 3px; font-weight:700; white-space:nowrap;}
 #fpTable td.l{text-align:left; color:var(--muted);}
 #fpTable .b{color:var(--green);} #fpTable .s{color:var(--red);}
 #fpTable tr.live td.l{color:var(--accent);}
@@ -159,6 +164,50 @@ canvas{display:block; touch-action:none;}
   #topbar{padding:3px 6px;} .chip-btn{padding:3px 7px; font-size:11px;}
 }
 ::-webkit-scrollbar{width:6px; height:6px;} ::-webkit-scrollbar-thumb{background:var(--border); border-radius:3px;}
+
+/* ===== FUTURISTIC SKIN ===== */
+html,body{font-family:"Rajdhani","Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif; font-weight:500; letter-spacing:.2px;}
+body{background:radial-gradient(900px 480px at 85% -8%, rgba(0,229,255,.10), transparent 60%),
+     radial-gradient(800px 460px at -10% 108%, rgba(138,92,255,.10), transparent 60%), var(--bg);}
+html:not(.dark) body{background:radial-gradient(900px 480px at 85% -8%, rgba(37,99,255,.08), transparent 60%),
+     radial-gradient(800px 460px at -10% 108%, rgba(124,77,255,.07), transparent 60%), var(--bg);}
+#topbar{gap:7px; padding:7px 10px; background:var(--panel); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border); box-shadow:0 1px 0 var(--border), 0 8px 26px rgba(0,229,255,.06); position:relative;}
+#topbar::after{content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px;
+  background:linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent); opacity:.55; pointer-events:none;}
+.chip-btn{display:inline-flex; align-items:center; gap:6px; background:var(--panel2); border:1px solid var(--border); color:var(--text);
+  padding:6px 12px; border-radius:10px; font-size:13px; font-weight:700; letter-spacing:.4px; transition:box-shadow .15s, border-color .15s, transform .1s;}
+.chip-btn .ic{flex:none; color:var(--accent);}
+.chip-btn:hover{border-color:var(--accent); box-shadow:0 0 12px var(--glow);}
+.chip-btn:active{transform:scale(.96); opacity:1;}
+.chip-btn.active{background:linear-gradient(135deg, var(--accent), var(--accent2)); border-color:transparent; color:#fff; box-shadow:0 0 14px var(--glow);}
+.chip-btn.active .ic{color:#fff;}
+#btnSymbol{font-family:"Orbitron","Rajdhani",sans-serif; font-weight:700; font-size:12px; letter-spacing:.8px; color:var(--accent);}
+#topbar select{background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:6px 10px; font-size:13px; font-weight:700; font-family:inherit;}
+#tfSelect{min-width:70px;}
+#fsInfo #fsSymbol{letter-spacing:1.2px; color:var(--accent); opacity:.9;}
+#fsInfo #fsPrice{font-family:"Orbitron","Rajdhani",sans-serif; font-weight:700; font-size:22px; letter-spacing:.5px; text-shadow:0 0 14px var(--glow);}
+#fsInfo #fsChange{border-radius:8px; font-weight:700;}
+#priceLabel{background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff; box-shadow:0 0 12px var(--glow); border-radius:6px 0 0 6px;}
+.dropdown-panel{background:var(--panel); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border:1px solid var(--border);
+  border-radius:12px; box-shadow:0 10px 34px rgba(0,0,0,.35), 0 0 18px var(--glow);}
+.dropdown-panel .chip-btn{border-radius:8px; justify-content:flex-start;}
+#settingsDrawer{background:var(--panel); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border-left:1px solid var(--border); box-shadow:-10px 0 40px rgba(0,0,0,.35);}
+#settingsDrawer h3{color:var(--accent); letter-spacing:1.5px; text-transform:uppercase; font-size:14px;}
+#settingsDrawer h4{color:var(--accent); opacity:.8; letter-spacing:1.2px; border-top:1px solid var(--border);}
+.row{font-size:13px;}
+.row input[type=number], .row select, #colHex{background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:8px;}
+.row input:focus, .row select:focus{outline:none; border-color:var(--accent); box-shadow:0 0 8px var(--glow);}
+#symBox, #colBox{background:var(--panel); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border:1px solid var(--border); border-radius:14px; box-shadow:0 12px 40px rgba(0,0,0,.45), 0 0 22px var(--glow);}
+#symSearch{border-radius:10px; background:var(--panel2); border:1px solid var(--border);}
+#symSearch:focus{outline:none; border-color:var(--accent); box-shadow:0 0 10px var(--glow);}
+#symList .symRow.sel, #symList .symRow:active{background:linear-gradient(135deg, var(--accent), var(--accent2));}
+#fpTable{background:var(--floatBg); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border:1px solid var(--border); box-shadow:0 0 12px var(--glow); border-radius:8px;}
+#fpTable td, #fpTable th{font-family:"Rajdhani",sans-serif;}
+::-webkit-scrollbar{width:6px; height:6px;} ::-webkit-scrollbar-thumb{background:var(--border); border-radius:6px;}
+@media (orientation:landscape) and (max-height:500px){
+  #topbar{padding:3px 6px;} .chip-btn{padding:3px 8px; font-size:12px;}
+}
 </style>
 </head>
 <body>
@@ -175,20 +224,19 @@ canvas{display:block; touch-action:none;}
 <div id="app">
 
   <div id="topbar">
-    <span class="brand">ANKIT</span>
     <button class="chip-btn" id="btnSymbol">BTCUSDT.P ▾</button>
-    <button class="chip-btn" id="btnFav" title="Add/remove favourite">☆</button>
-    <select id="symbolSelect" style="display:none"></select>
-    <div class="dropdown-wrap">
-      <button class="chip-btn" id="btnIndicators">📊 Indicators</button>
-    </div>
-    <div class="dropdown-wrap">
-      <button class="chip-btn" id="btnDraw">✏️ Draw</button>
-    </div>
     <select id="tfSelect"></select>
-    <div class="spacer"></div>
-    <span id="status"><span class="led" id="ledDot"></span></span>
-    <button class="chip-btn" id="btnSettings">⚙ Settings</button>
+    <div class="dropdown-wrap">
+      <button class="chip-btn" id="btnIndicators"><svg class="ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c2.2 0 2.6-9 5-9s2.4 7 5 7 2.8-9 5.6-9H21"/><path d="M6 21v-3M11 21v-5M16 21v-4" opacity=".55"/></svg><span>Indicators</span></button>
+    </div>
+    <button class="chip-btn" id="btnSettings"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.5a1.6 1.6 0 0 0 .3 1.7l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.7-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.7.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.7 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.7.3h0a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5h0a1.6 1.6 0 0 0 1.7-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.7v0a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+    <div class="dropdown-wrap">
+      <button class="chip-btn" id="btnDraw"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg><span>Draw</span></button>
+    </div>
+    <!-- kept (hidden) because the script still talks to them -->
+    <button class="chip-btn" id="btnFav" style="display:none">☆</button>
+    <select id="symbolSelect" style="display:none"></select>
+    <span id="status" style="display:none"><span class="led" id="ledDot"></span></span>
   </div>
 
   <div id="main">
@@ -483,7 +531,7 @@ const state = {
     lineWidth: 1.6, lineStyle: 'solid',       // Renko Line overlay style
     stLineWidth: 1.8, stLineStyle: 'solid'    // Supertrend line style — independent of Renko Line
   },
-  theme: 'light' // 'light' | 'dark'
+  theme: 'dark' // 'light' | 'dark'
 };
 
 /* ---------------------------------------------------------------------
@@ -1862,13 +1910,7 @@ const Render = {
     const idx = this.xToIndex(x, series.length);
     const bar = series[idx];
     if (!bar){ info.style.display='none'; state.crosshair=null; return; }
-    info.style.display='block';
-    if (state.chartType==='renko'){
-      info.innerHTML = `<b>Renko Brick</b><br>O: ${fmt(bar.o)} C: ${fmt(bar.c)}<br>${bar.dir>0?'<span class="up">UP</span>':'<span class="dn">DOWN</span>'}`;
-    } else {
-      const chg = bar.c-bar.o, cls = chg>=0?'up':'dn';
-      info.innerHTML = `<b>${displaySymbol(state.symbol)} · ${state.tf}</b><br>O ${fmt(bar.o)} H ${fmt(bar.h)} L ${fmt(bar.l)} C <span class="${cls}">${fmt(bar.c)}</span><br>${fmtDateTimeIST(bar.t)}`;
-    }
+    info.style.display='none'; // no readout box any more — open/close is drawn right above the selected brick
     state.crosshair = { x, y, idx };
     this.draw();
   },
@@ -1938,7 +1980,7 @@ const Render = {
   draw(){
     const ctx = this.ctx;
     ctx.clearRect(0,0,this.w,this.h);
-    ctx.fillStyle = state.theme==='dark' ? '#131722' : '#ffffff'; ctx.fillRect(0,0,this.w,this.h);
+    ctx.fillStyle = state.theme==='dark' ? '#060a13' : '#fbfcff'; ctx.fillRect(0,0,this.w,this.h);
 
     const series = state.chartType==='renko' ? state.classicRenkoBricks : state.candles;
     if (!series.length) return;
@@ -2098,6 +2140,21 @@ const Render = {
     ctx.fillStyle = '#ffffff'; ctx.font='10px sans-serif'; ctx.textAlign='left';
     ctx.fillText(fmt(price), plotRight+4, ch.y+3);
 
+    // open / close of the selected brick, drawn just above it
+    const sel = series[idx];
+    if (sel){
+      const txt = state.chartType==='renko' ? `O ${fmt(sel.o)}  C ${fmt(sel.c)}` : `O ${fmt(sel.o)}  H ${fmt(sel.h)}  L ${fmt(sel.l)}  C ${fmt(sel.c)}`;
+      ctx.font = 'bold 10px sans-serif';
+      const tw = ctx.measureText(txt).width + 10;
+      const topY = yToPx(state.chartType==='renko' ? Math.max(sel.o, sel.c) : sel.h);
+      const lx = Math.max(2, Math.min(vx - tw/2, plotRight - tw - 2));
+      const ly = Math.max(this.padTop + 2, topY - 22);
+      ctx.fillStyle = 'rgba(19,23,34,0.88)'; ctx.fillRect(lx, ly, tw, 16);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, lx+5, ly+8);
+      ctx.textBaseline = 'alphabetic';
+    }
+
     // time label on the bottom axis
     const bar = series[idx];
     if (bar){
@@ -2112,7 +2169,7 @@ const Render = {
   },
 
   drawGrid(ctx, min, max, yToPx){
-    ctx.strokeStyle = state.theme==='dark' ? '#242832' : '#eef0f3'; ctx.lineWidth=1;
+    ctx.strokeStyle = state.theme==='dark' ? '#0f1a2e' : '#e8edf7'; ctx.lineWidth=1;
     for (let i=0;i<=5;i++){
       const price = min + (max-min)*i/5;
       const y = yToPx(price);
@@ -3365,6 +3422,12 @@ function updateFpTable(){
   html += '</table>';
   if (html !== _fpHtml){ _fpHtml = html; box.innerHTML = html; }
   box.style.display = 'block';
+  // sit just to the right of the big price at the top-left, level with it
+  const pr = document.getElementById('fsPrice'), wrap = document.getElementById('chartWrap');
+  if (pr && wrap){
+    const r = pr.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+    if (r.width > 0){ box.style.left = Math.round(r.right - w.left + 8) + 'px'; box.style.top = Math.max(0, Math.round(r.top - w.top - 2)) + 'px'; }
+  }
 }
 setInterval(updateFpTable, 400);
 function updateLivePriceBar(){
@@ -3517,6 +3580,7 @@ function loadLayout(){
     if (saved.settings) Object.assign(state.settings, saved.settings);
     if (saved.settings && saved.settings.colors) Object.assign(state.settings.colors, saved.settings.colors);
     if (saved.theme==='dark' || saved.theme==='light') state.theme = saved.theme;
+    try{ if (!localStorage.getItem('ankitV4_fx')){ state.theme = 'dark'; localStorage.setItem('ankitV4_fx','1'); } }catch(e){} // one-time: start the new futuristic look in dark
     if (saved.drawings && Array.isArray(saved.drawings.hLines) && Array.isArray(saved.drawings.vLines)) state.drawings = saved.drawings;
   } catch(e){ /* corrupt/blocked storage — just start fresh */ }
 }
