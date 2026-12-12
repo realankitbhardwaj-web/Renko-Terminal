@@ -3340,7 +3340,10 @@ function updateLivePriceBar(){
   if (!c.length){ fsInfo.style.display='none'; return; } // shown in normal AND fullscreen mode
   fsInfo.style.display='flex';
   const symEl = document.getElementById('fsSymbol'), priceEl = document.getElementById('fsPrice'), chEl = document.getElementById('fsChange');
-  symEl.textContent = `${displaySymbol(state.symbol)} · ${state.tf}`;
+  // show which brick size this chart is really using (handy in the dual view)
+  const stg = state.settings, bm = stg.boxMode;
+  const boxTxt = bm === 'pct' ? `${+(+stg.boxPct).toPrecision(4)}%` : `${+(+stg.renkoSize).toPrecision(5)}${bm === 'auto' ? ' ATR' : ''}`;
+  symEl.textContent = `${displaySymbol(state.symbol)} · ${state.tf} · Box ${boxTxt}`;
   const last = state.livePrice != null ? state.livePrice : c[c.length-1].c;
   priceEl.textContent = fmt(last);
   if (state.dayOpenPrice){
@@ -3451,6 +3454,32 @@ async function loadSymbolAndTf(){
 // ?pane=A / ?pane=B (used by dual.html) gives each split-screen chart its own saved settings.
 const PANE_ID = (new URLSearchParams(location.search).get('pane') || '').replace(/\W/g,'');
 const LAYOUT_KEY = 'ankitV4_layout_v1' + (PANE_ID ? '_' + PANE_ID : '');
+// ?mirror=A (dual view, "same box" on): this pane copies symbol, timeframe and brick-size settings from pane A,
+// so a plain-Renko pane and a Footprint pane always build exactly the same bricks.
+const MIRROR_ID = (new URLSearchParams(location.search).get('mirror') || '').replace(/\W/g,'');
+const MIRROR_KEY = MIRROR_ID ? 'ankitV4_layout_v1_' + MIRROR_ID : null;
+const BOX_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor'];
+function readMirror(){
+  if (!MIRROR_KEY) return null;
+  try{ return JSON.parse(localStorage.getItem(MIRROR_KEY) || 'null'); }catch(e){ return null; }
+}
+function applyMirror(src){
+  if (!src) return false;
+  let changed = false;
+  if (src.symbol && src.symbol !== state.symbol){ state.symbol = src.symbol; changed = true; }
+  if (src.tf && src.tf !== state.tf){ state.tf = src.tf; changed = true; }
+  if (src.settings) for (const k of BOX_KEYS){
+    if (src.settings[k] !== undefined && src.settings[k] !== state.settings[k]){ state.settings[k] = src.settings[k]; changed = true; }
+  }
+  return changed;
+}
+if (MIRROR_KEY) window.addEventListener('storage', function(e){
+  if (e.key !== MIRROR_KEY) return;
+  const before = JSON.stringify([state.symbol, state.tf, BOX_KEYS.map(k=>state.settings[k])]);
+  applyMirror(readMirror());
+  const after = JSON.stringify([state.symbol, state.tf, BOX_KEYS.map(k=>state.settings[k])]);
+  if (before !== after){ try{ saveLayout(); }catch(_){} location.reload(); } // simplest safe way to rebuild with the new symbol/box
+});
 document.addEventListener('DOMContentLoaded', function(){
   var b = document.getElementById('btnDual');
   if (!b) return;
@@ -3500,6 +3529,7 @@ function loadLayout(){
     if (saved.settings) Object.assign(state.settings, saved.settings);
     if (saved.settings && saved.settings.colors) Object.assign(state.settings.colors, saved.settings.colors);
     if (saved.theme==='dark' || saved.theme==='light') state.theme = saved.theme;
+    applyMirror(readMirror());
     if (saved.drawings && Array.isArray(saved.drawings.hLines) && Array.isArray(saved.drawings.vLines)) state.drawings = saved.drawings;
   } catch(e){ /* corrupt/blocked storage — just start fresh */ }
 }
