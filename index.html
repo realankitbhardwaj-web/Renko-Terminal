@@ -97,6 +97,16 @@ canvas{display:block; touch-action:none;}
 #fsInfo #fsChange.dn{color:var(--red); background:rgba(242,54,69,.14);}
 #app.fs-mode #topbar{display:none;}
 #app.fs-mode #fsInfo{display:flex;}
+/* footprint table (bottom-right of the chart) */
+#fpTable{position:absolute; right:64px; bottom:32px; z-index:7; pointer-events:none; background:var(--floatBg);
+  border:1px solid var(--border); border-radius:8px; padding:4px 6px; box-shadow:0 2px 10px rgba(0,0,0,.12);
+  font-size:11px; font-variant-numeric:tabular-nums; line-height:1.35; display:none;}
+#fpTable table{border-collapse:collapse;}
+#fpTable th{color:var(--muted); font-weight:700; font-size:10px; text-align:right; padding:0 4px;}
+#fpTable td{text-align:right; padding:1px 4px; font-weight:700;}
+#fpTable td.l{text-align:left; color:var(--muted);}
+#fpTable .b{color:var(--green);} #fpTable .s{color:var(--red);}
+#fpTable tr.live td.l{color:var(--accent);}
 /* fsInfo sits directly over crosshairInfo's usual top-left spot — push the crosshair
    readout down below it in fullscreen so the two don't stack on top of each other. */
 #crosshairInfo{top:64px;}
@@ -178,10 +188,8 @@ canvas{display:block; touch-action:none;}
     <select id="tfSelect"></select>
     <div class="spacer"></div>
     <span id="status"><span class="led" id="ledDot"></span></span>
-    <button class="chip-btn" id="btnFP" title="Switch between plain Renko and Renko Footprint (bid x ask per brick)">▭ Renko</button>
     <button class="chip-btn" id="btnSettings">⚙ Settings</button>
     <button class="chip-btn" id="btnDual" title="Open two charts with different box sizes">◫ Dual</button>
-    <button class="chip-btn" id="btnFullscreen">⛶</button>
   </div>
 
   <div id="main">
@@ -189,6 +197,7 @@ canvas{display:block; touch-action:none;}
       <canvas id="chartCanvas"></canvas>
       <div id="priceLabel" style="display:none;"></div>
       <div id="crosshairInfo" style="display:none;"></div>
+      <div id="fpTable"></div>
       <div id="fsInfo" style="display:none;">
         <div class="fsRow1"><span class="led" id="ledDotFs"></span><span id="fsSymbol"></span></div>
         <div class="fsRow2"><span id="fsPrice"></span><span id="fsChange"></span></div>
@@ -226,9 +235,6 @@ canvas{display:block; touch-action:none;}
     <div class="row" id="boxFixedRow">Box Size (points) <input type="number" id="boxFixed" value="1" step="0.01" min="0"></div>
     <div class="row" id="boxPctRow">Box Size (% of price) <input type="number" id="boxPct" value="0.1" step="0.01" min="0"></div>
     <div id="boxAutoHint" style="font-size:11px; color:var(--muted); padding:0 0 6px;">Auto: box = ATR ÷ Brick Divisor — set them in "Auto Box Sizing" below.</div>
-
-    <h4>Footprint (Renko)</h4>
-    <div style="font-size:11px; color:var(--muted); padding:0 0 6px;">Switch Renko / Footprint with the button on the top bar. Bricks become outlines; inside each brick the BUY volume (green, top) and SELL volume (red, bottom) traded while it formed. Built live from Binance trades once the page is open, so older bricks stay empty outlines.</div>
 
     <h4>Broker price adjust (this symbol)</h4>
     <div class="row">Mode <select id="symAdjMode"><option value="offset">Offset (+ fixed)</option><option value="ratio">Ratio (× multiplier)</option></select></div>
@@ -2933,15 +2939,19 @@ function bindUI(){
     saveLayout();
     await loadSymbolAndTf();
   };
-  document.getElementById('btnFullscreen').onclick = ()=>{
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
-    else document.exitFullscreen();
-  };
-  // In fullscreen we hide everything except the chart itself, replacing the topbar's
-  // symbol/price info with a compact overlay tag drawn on top of the canvas.
+  // Always "maximized": go fullscreen on the first tap (browsers only allow fullscreen after a user tap, so it
+  // cannot happen the instant the page opens). The topbar stays visible and scrolls left/right as before.
+  {
+    let tries = 0;
+    const goFs = ()=>{
+      if (document.fullscreenElement || tries++ >= 3){ if (document.fullscreenElement || tries>=3) document.removeEventListener('pointerup', goFs, true); return; }
+      if (PANE_ID){ try{ parent.postMessage('rt-fullscreen','*'); }catch(e){} return; } // dual view: the outer page goes fullscreen
+      const el = document.documentElement;
+      if (el.requestFullscreen) el.requestFullscreen({ navigationUI:'hide' }).catch(()=>{});
+    };
+    document.addEventListener('pointerup', goFs, true);
+  }
   document.addEventListener('fullscreenchange', ()=>{
-    const app = document.getElementById('app');
-    app.classList.toggle('fs-mode', !!document.fullscreenElement);
     updateLivePriceBar();
     Render.resize();
     Render.draw();
@@ -3333,6 +3343,32 @@ async function refresh24hTicker(){
     state.dayOpenPrice = (+data.openPrice) ? symAdj()(+data.openPrice) : null;
   } catch(e){ /* keep whatever reference we already had */ }
 }
+function fpFmtVol(v){ return v<=0 ? '0' : v>=1000 ? (v/1000).toFixed(1)+'k' : v>=100 ? String(Math.round(v)) : v>=10 ? v.toFixed(1) : v>=1 ? v.toFixed(2) : v.toFixed(3); }
+// Footprint table: live (forming) brick on top, then the last 3 finished bricks — newest first.
+let _fpHtml = '';
+function updateFpTable(){
+  const box = document.getElementById('fpTable'); if (!box) return;
+  const bricks = state.classicRenkoBricks || [];
+  if (!bricks.length){ box.style.display = 'none'; return; }
+  const tot = fp => { let sl = 0, by = 0; if (fp) for (const k in fp.m){ sl += fp.m[k][0]; by += fp.m[k][1]; } return [sl, by]; };
+  const row = (label, cls, sl, by, has) => {
+    if (!has) return `<tr class="${cls}"><td class="l">${label}</td><td>–</td><td>–</td><td>–</td></tr>`;
+    const d = by - sl;
+    return `<tr class="${cls}"><td class="l">${label}</td><td class="b">${fpFmtVol(by)}</td><td class="s">${fpFmtVol(sl)}</td><td class="${d>=0?'b':'s'}">${d>=0?'+':'-'}${fpFmtVol(Math.abs(d))}</td></tr>`;
+  };
+  let html = '<table><tr><th></th><th>Buy</th><th>Sell</th><th>Δ</th></tr>';
+  { const p = ClassicRenko.pend; const [sl, by] = tot(p); html += row('● Live', 'live', sl, by, true); }
+  for (let i = 0; i < 3 && bricks.length-1-i >= 0; i++){
+    const b = bricks[bricks.length-1-i];
+    const tm = new Date(b.t).toLocaleTimeString('en-GB', { hour12:false, timeZone:'Asia/Kolkata' });
+    const [sl, by] = tot(b.fp);
+    html += row((b.dir>=0 ? '▲ ' : '▼ ') + tm, '', sl, by, !!b.fp);
+  }
+  html += '</table>';
+  if (html !== _fpHtml){ _fpHtml = html; box.innerHTML = html; }
+  box.style.display = 'block';
+}
+setInterval(updateFpTable, 400);
 function updateLivePriceBar(){
   const c = state.candles;
   const fsInfo = document.getElementById('fsInfo');
@@ -3525,6 +3561,7 @@ function loadLayout(){
     state.renkoOverlay = false; // Renko Line indicator removed — never restore it from an old saved layout
     if (typeof saved.yZoom==='number') state.yZoom = saved.yZoom;
     if (saved.indicators){ const si = Object.assign({}, saved.indicators); delete si.superIchi; delete si.smc; delete si.alligator; delete si.fractals; Object.assign(state.indicators, si); }
+    state.settings.fpOn = false;   // footprint chart mode removed (the footprint table replaces it)
     state.indicators.vwap = false; // VWAP removed — never restore it from an old saved layout
     if (saved.settings) Object.assign(state.settings, saved.settings);
     if (saved.settings && saved.settings.colors) Object.assign(state.settings.colors, saved.settings.colors);

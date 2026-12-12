@@ -57,7 +57,7 @@
     setTimeout(function(){
       var f = document.createElement('iframe');
       f.src = 'index.html?pane=' + pid + (mirrorOf ? '&mirror=' + mirrorOf : '') + '&t=' + Date.now();
-      f.title = 'Chart ' + pid;
+      f.title = 'Chart ' + pid; f.setAttribute('allow','fullscreen');
       f.onload = function(){ var m = document.getElementById(msgId); if (m) m.remove(); };
       pane.appendChild(f);
     }, delay);
@@ -76,6 +76,12 @@
   sameBtn.addEventListener('click', function(){
     try { localStorage.setItem('dualMirror', mirror ? '0' : '1'); } catch(e){}
     location.reload();
+  });
+  // go fullscreen on the first tap (a pane inside asks us via postMessage)
+  window.addEventListener('message', function(e){
+    if (e.data === 'rt-fullscreen' && !document.fullscreenElement && document.documentElement.requestFullscreen){
+      document.documentElement.requestFullscreen({ navigationUI:'hide' }).catch(function(){});
+    }
   });
   load(pA, 'mA', 'A', 0);
   load(pB, 'mB', 'B', 1500, mirror ? 'A' : '');
