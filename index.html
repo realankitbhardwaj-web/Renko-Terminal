@@ -2192,7 +2192,7 @@ const Render = {
   // No cell colours — the brick itself is just an outline. Font shrinks to fit, so it shows at modest zoom.
   drawFpText(ctx, x, bw, top, bot, sell, buy){
     const col = state.settings.colors;
-    const fmt = v => v<=0 ? '0' : v>=1000 ? (v/1000).toFixed(1)+'k' : v>=100 ? String(Math.round(v)) : v>=10 ? v.toFixed(1) : v.toFixed(2);
+    const fmt = v => v<=0 ? '0' : v>=1000 ? (v/1000).toFixed(1)+'k' : v>=100 ? String(Math.round(v)) : v>=10 ? v.toFixed(1) : v>=1 ? v.toFixed(2) : v.toFixed(3);
     const sb = fmt(buy), ss = fmt(sell);
     const len = Math.max(sb.length, ss.length);
     const h = Math.abs(bot - top);
