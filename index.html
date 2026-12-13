@@ -301,6 +301,51 @@ html:not(.dark) #crosshairInfo, html:not(.dark) #fpTable{border-color:rgba(90,10
 
 /* top bar: flat, no card frame */
 #topbar{background:transparent !important; border:none !important; box-shadow:none !important; border-radius:0 !important; margin:0 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; padding:4px 6px !important;}
+
+#tfSelect{display:none !important;}
+#tfBtn{min-width:44px; font-weight:800; letter-spacing:.2px; border-radius:999px !important; padding:4px 12px !important;}
+#tfBtn::after{content:'▾'; margin-left:5px; font-size:10px; opacity:.7;}
+#tfPop{position:fixed; z-index:160; display:none; grid-template-columns:repeat(4,1fr); gap:6px; padding:10px; border-radius:16px; background:var(--panel); border:1px solid var(--border); box-shadow:0 14px 36px rgba(0,0,0,.4); min-width:230px;}
+html.dark #tfPop{background:linear-gradient(180deg,#141a46,#0a0d26);}
+#tfPop button{padding:8px 0; border-radius:10px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-size:13px; font-weight:700; cursor:pointer;}
+#tfPop button.on{background:linear-gradient(135deg,#7461ee,#34a8d3); border-color:transparent; color:#fff;}
+#zoomBox{position:absolute; left:8px; bottom:30px; z-index:7; display:flex; flex-direction:column; border-radius:12px; overflow:hidden; border:1px solid var(--border); background:var(--floatBg); box-shadow:0 4px 14px rgba(0,0,0,.25);}
+#zoomBox button{width:34px; height:32px; border:none; background:transparent; color:var(--text); font-size:20px; font-weight:700; line-height:1; cursor:pointer;}
+#zoomBox button + button{border-top:1px solid var(--border);}
+#zoomBox button:active{background:var(--panel2);}
+
+/* ===== ticker picker (modern sheet) ===== */
+#symPicker{background:rgba(4,6,18,.62) !important; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding-top:5vh !important;}
+#symBox{width:min(440px,94vw) !important; max-height:84vh !important; border-radius:22px !important; box-shadow:0 24px 70px rgba(0,0,0,.55); background:var(--panel) !important;}
+html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important; border-color:rgba(255,255,255,.09) !important;}
+#symHeader{display:flex; justify-content:space-between; align-items:center; padding:14px 16px 4px; font-size:16px; font-weight:800;}
+#symClose{background:var(--panel2); border:none; color:var(--muted); width:30px; height:30px; border-radius:50%; font-size:14px; cursor:pointer;}
+#symSearchWrap{position:relative; margin:8px 14px 6px;}
+#symSearchWrap .mag{position:absolute; left:13px; top:50%; transform:translateY(-52%); font-size:19px; color:var(--muted); pointer-events:none;}
+#symSearch{width:100%; box-sizing:border-box; margin:0 !important; padding:11px 14px 11px 38px !important; font-size:16px !important; border-radius:999px !important; border:1px solid var(--border) !important; background:var(--panel2) !important;}
+#symSearch:focus{border-color:#7461ee !important; box-shadow:0 0 0 3px rgba(116,97,238,.22);}
+#symTabs{display:flex; gap:6px; padding:4px 14px 6px;}
+#symTabs button{padding:6px 13px; border-radius:999px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-size:12px; font-weight:700; cursor:pointer;}
+#symTabs button.on{background:linear-gradient(135deg,#7461ee,#34a8d3); border-color:transparent; color:#fff;}
+#symCount{padding:2px 16px 6px !important;}
+#symList .symRow{align-items:center; gap:12px; padding:9px 14px !important; border-top:none !important;}
+#symList .symRow + .symRow{border-top:1px solid rgba(128,138,200,.12) !important;}
+#symList .symAv{width:34px; height:34px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; font-weight:800; text-shadow:0 1px 2px rgba(0,0,0,.35);}
+#symList .symTxt{flex:1; display:flex; flex-direction:column; line-height:1.25; min-width:0;}
+#symList .symTxt b{font-size:14px; font-weight:800;}
+#symList .symRow.sel{background:linear-gradient(90deg,rgba(116,97,238,.28),rgba(52,168,211,.10)) !important; color:inherit !important; box-shadow:inset 3px 0 0 #7461ee;}
+#symList .symRow.sel small, #symList .symRow:active small{color:var(--muted) !important;}
+#symList .symRow:active{background:var(--panel2) !important; color:inherit !important;}
+#symList .symHead{background:transparent !important; padding:10px 16px 4px !important;}
+#symList .symEmpty{padding:26px 16px; text-align:center; color:var(--muted); font-size:13px;}
+
+/* ===== zoom buttons: small horizontal pill ===== */
+#zoomBox{flex-direction:row !important; border-radius:999px !important;}
+#zoomBox button{width:30px !important; height:26px !important; font-size:17px !important;}
+#zoomBox button + button{border-top:none !important; border-left:1px solid var(--border);}
+/* next-brick distance: one horizontal row, thin text; live price tag: thinner text */
+#brickProg{flex-direction:row !important; gap:7px !important; font-weight:500 !important; padding:2px 6px !important; font-size:9px !important;}
+#priceLabel{font-weight:500 !important; font-size:11px !important; letter-spacing:0;}
 </style>
 </head>
 <body>
@@ -310,7 +355,9 @@ html:not(.dark) #crosshairInfo, html:not(.dark) #fpTable{border-color:rgba(90,10
   <div id="colRow"><span class="cur" id="colCur"></span><input id="colHex" type="text" maxlength="7" spellcheck="false" autocapitalize="characters"><button id="colPlus" title="Custom colour">+</button><input id="colNative" type="color" data-native="1" style="position:absolute; width:0; height:0; opacity:0; pointer-events:none;"></div>
 </div></div>
 <div id="symPicker"><div id="symBox">
-  <input id="symSearch" type="text" placeholder="Search futures (BTC, DOGE, XAU...)" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <div id="symHeader"><span>Select ticker</span><button id="symClose" title="Close">✕</button></div>
+  <div id="symSearchWrap"><span class="mag">⌕</span><input id="symSearch" type="text" placeholder="Search  BTC, ETH, XAU…" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+  <div id="symTabs"><button data-tab="all" class="on">All</button><button data-tab="fav">★ Favourites</button><button data-tab="metal">Metals</button></div>
   <div id="symCount"></div>
   <div id="symList"></div>
 </div></div>
@@ -319,6 +366,7 @@ html:not(.dark) #crosshairInfo, html:not(.dark) #fpTable{border-color:rgba(90,10
   <div id="topbar">
     <button class="chip-btn" id="btnSymbol">BTCUSDT.P ▾</button>
     <select id="tfSelect"></select>
+    <button class="chip-btn" id="tfBtn" title="Timeframe">1s</button>
     <div class="dropdown-wrap">
       <button class="chip-btn" id="btnIndicators"><svg class="ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c2.2 0 2.6-9 5-9s2.4 7 5 7 2.8-9 5.6-9H21"/><path d="M6 21v-3M11 21v-5M16 21v-4" opacity=".55"/></svg><span>Indicators</span></button>
     </div>
@@ -341,6 +389,7 @@ html:not(.dark) #crosshairInfo, html:not(.dark) #fpTable{border-color:rgba(90,10
       <div id="priceLabel" style="display:none;"></div>
       <div id="brickProg"></div>
       <button id="btnLive" title="Jump to latest brick">⏭ Live</button>
+      <div id="zoomBox"><button id="zoomIn" title="Zoom in">+</button><button id="zoomOut" title="Zoom out">−</button></div>
       <div id="crosshairInfo" style="display:none;"></div>
       <div id="fpTable"></div>
       <div id="fsInfo" style="display:none;">
@@ -2462,14 +2511,14 @@ const Render = {
       if (style === 'honey'){
         dark ? vgrad('#0d1236', '#060919') : vgrad('#ffffff', '#edf0fb');
         const tile = document.createElement('canvas'); tile.width = 18; tile.height = 30;
-        const t = tile.getContext('2d'); t.strokeStyle = dark ? 'rgba(130,145,255,.11)' : 'rgba(90,105,220,.11)'; t.lineWidth = 1;
+        const t = tile.getContext('2d'); t.strokeStyle = dark ? 'rgba(130,145,255,.11)' : 'rgba(90,105,220,.05)'; t.lineWidth = 1;
         [[0,0],[18,0],[9,15],[-9,15],[27,15],[0,30],[18,30]].forEach(([cx,cy])=>{
           t.beginPath(); t.moveTo(cx,cy-10); t.lineTo(cx+9,cy-5); t.lineTo(cx+9,cy+5); t.lineTo(cx,cy+10); t.lineTo(cx-9,cy+5); t.lineTo(cx-9,cy-5); t.closePath(); t.stroke();
         });
         g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(0,0,w,h);
         const fade = g.createLinearGradient(0,0,w,h);
         if (dark){ fade.addColorStop(0,'rgba(6,9,25,0)'); fade.addColorStop(1,'rgba(6,9,25,.85)'); }
-        else { fade.addColorStop(0,'rgba(255,255,255,0)'); fade.addColorStop(1,'rgba(237,240,251,.88)'); }
+        else { fade.addColorStop(0,'rgba(255,255,255,0)'); fade.addColorStop(1,'rgba(237,240,251,.9)'); }
         g.fillStyle = fade; g.fillRect(0,0,w,h);
       } else if (style === 'clean'){
         g.fillStyle = dark ? '#0b0f1e' : '#ffffff'; g.fillRect(0,0,w,h);
@@ -3202,9 +3251,20 @@ function renderSymbolList(){
   const q = (document.getElementById('symSearch').value || '').trim().toUpperCase();
   const all = currentSymbolList();
   const favs = favSymbols.filter(f => CFG.symbolMarket[f]).sort();
-  const rowHtml = s => `<div class="symRow${s===state.symbol?' sel':''}" data-sym="${s}"><span>${s.replace(/\.P$/,'')}</span><span class="symStar${isFav(s)?' on':''}" data-star="${s}">${isFav(s)?'★':'☆'}</span></div>`;
+  const rowHtml = s => {
+    const full = s.replace(/\.P$/,''), m = full.match(/^(.*?)(USDT|USDC|BUSD|USD)$/), base = (m && m[1]) ? m[1] : full, quote = (m && m[1]) ? m[2] : '';
+    let h = 0; for (let i=0;i<base.length;i++) h = (h*31 + base.charCodeAt(i)) % 360;
+    return `<div class="symRow${s===state.symbol?' sel':''}" data-sym="${s}"><span class="symAv" style="background:linear-gradient(135deg,hsl(${h},70%,58%),hsl(${(h+40)%360},70%,45%))">${base.slice(0,2)}</span><span class="symTxt"><b>${base}</b><small>${quote ? quote+' · ' : ''}Perpetual</small></span><span class="symStar${isFav(s)?' on':''}" data-star="${s}">${isFav(s)?'★':'☆'}</span></div>`;
+  };
+  const tab = window.__symTab || 'all', METALS = /^(XAU|XAG|XPT|XPD|COPPER|PAXG)/;
   let html = '', total;
-  if (q){
+  if (tab === 'fav'){
+    const fl = favs.filter(x => !q || x.includes(q)); total = fl.length;
+    html = fl.map(rowHtml).join('') || '<div class="symEmpty">No favourites yet — tap ☆ next to a ticker.</div>';
+  } else if (tab === 'metal'){
+    const ml = all.filter(x => METALS.test(x) && (!q || x.includes(q))); total = ml.length;
+    html = ml.map(rowHtml).join('') || '<div class="symEmpty">No metals found.</div>';
+  } else if (q){
     const hits = all.filter(x => x.includes(q));
     total = hits.length;
     html = hits.slice(0,400).map(rowHtml).join('');
@@ -3215,12 +3275,13 @@ function renderSymbolList(){
     html += rest.slice(0,400).map(rowHtml).join('');
   }
   document.getElementById('symCount').textContent = `${total} perpetual futures` + (!q && total>400+favs.length ? ' — type to search' : '');
-  box.innerHTML = html || '<div class="symRow">No match</div>';
+  box.innerHTML = html || '<div class="symEmpty">No match</div>';
 }
 function openSymbolPicker(){
   const pk = document.getElementById('symPicker');
   pk.classList.add('open');
   const inp = document.getElementById('symSearch'); inp.value = '';
+  window.__symTab = 'all'; document.querySelectorAll('#symTabs button').forEach(x=>x.classList.toggle('on', x.dataset.tab === 'all'));
   renderSymbolList();
   setTimeout(()=>inp.focus(), 50);
 }
@@ -3229,6 +3290,13 @@ function bindSymbolPicker(){
   document.getElementById('btnSymbol').onclick = openSymbolPicker;
   document.getElementById('btnFav').onclick = ()=> toggleFav(state.symbol);
   document.getElementById('symSearch').oninput = renderSymbolList;
+  document.getElementById('symClose').onclick = closeSymbolPicker;
+  document.getElementById('symTabs').addEventListener('click', e=>{
+    const b = e.target.closest('button'); if (!b) return;
+    window.__symTab = b.dataset.tab;
+    document.querySelectorAll('#symTabs button').forEach(x=>x.classList.toggle('on', x === b));
+    renderSymbolList();
+  });
   document.getElementById('symPicker').addEventListener('click', e=>{
     if (e.target.id === 'symPicker'){ closeSymbolPicker(); return; }
     const star = e.target.closest('.symStar');
@@ -3903,6 +3971,7 @@ function syncUIFromState(){
   document.getElementById('symbolSelect').value = state.symbol;
   updateSymbolButton();
   document.getElementById('tfSelect').value = state.tf;
+  try{ if (window.__updTfBtn) window.__updTfBtn(); }catch(e){}
   document.getElementById('boxMode').value = state.settings.boxMode;
   document.getElementById('boxFixed').value = state.settings.boxFixed;
   document.getElementById('boxPct').value = state.settings.boxPct;
@@ -4254,6 +4323,38 @@ function setupEnhancements(){
       state.settings.bgStyle = 'honey'; syncUIFromState(); saveLayout(); Render.draw();
     }
   }catch(e){}
+
+  // ---- Zoom + / - (time axis, anchored on the latest brick) ----
+  const zoom = f => { state.pxPerBar = Math.min(100, Math.max(0.5, state.pxPerBar * f)); Render.draw(); };
+  $('zoomIn').onclick = ()=> zoom(1.3);
+  $('zoomOut').onclick = ()=> zoom(1/1.3);
+
+  // ---- Compact timeframe picker (replaces the wide dropdown) ----
+  const tfSel = $('tfSelect'), tfBtn = $('tfBtn');
+  const pop = document.createElement('div'); pop.id = 'tfPop'; document.body.appendChild(pop);
+  window.__updTfBtn = ()=>{
+    tfBtn.firstChild.nodeType === 3 ? (tfBtn.firstChild.nodeValue = state.tf) : (tfBtn.textContent = state.tf);
+    pop.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.v === state.tf));
+  };
+  const buildPop = ()=>{
+    pop.innerHTML = Array.from(tfSel.options).map(o=>`<button data-v="${o.value}">${o.textContent}</button>`).join('');
+    pop.querySelectorAll('button').forEach(b=>{
+      b.onclick = ()=>{ pop.style.display = 'none'; if (tfSel.value !== b.dataset.v){ tfSel.value = b.dataset.v; tfSel.dispatchEvent(new Event('change')); } setTimeout(window.__updTfBtn, 0); };
+    });
+    window.__updTfBtn();
+  };
+  buildPop();
+  tfBtn.onclick = (e)=>{
+    e.stopPropagation();
+    if (pop.style.display === 'grid'){ pop.style.display = 'none'; return; }
+    if (!pop.children.length) buildPop();
+    const r = tfBtn.getBoundingClientRect();
+    pop.style.display = 'grid';
+    pop.style.top = (r.bottom + 6) + 'px';
+    pop.style.left = Math.max(6, Math.min(r.left, window.innerWidth - pop.offsetWidth - 6)) + 'px';
+    window.__updTfBtn();
+  };
+  document.addEventListener('pointerdown', e=>{ if (!pop.contains(e.target) && e.target !== tfBtn) pop.style.display = 'none'; });
 
   // ---- Jump to live ----
   $('btnLive').onclick = ()=>{ state.offsetBars = -RIGHT_GAP_BARS; state.yZoom = 1; Render.draw(); };
