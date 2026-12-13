@@ -216,7 +216,7 @@ html.dark #main{border-color:rgba(255,255,255,.07); box-shadow:0 14px 40px rgba(
 canvas{border-radius:18px;}
 .chip-btn:active{transform:scale(.95); opacity:1;}
 .chip-btn:hover{box-shadow:0 0 0 1px rgba(116,97,238,.45);}
-#priceLabel{padding:4px 10px; font-weight:800; letter-spacing:.2px; transition:background .2s, box-shadow .2s;}
+#priceLabel{padding:3px 3px 3px 4px; font-size:10px; font-weight:700; letter-spacing:0; transition:background .2s, box-shadow .2s;}
 #fsInfo #fsSymbol{display:inline-block; background:rgba(116,97,238,.16); border:1px solid rgba(116,97,238,.35); color:var(--text);
   padding:3px 10px; border-radius:999px; text-shadow:none; font-size:10px;}
 #fsInfo #fsPrice{font-size:28px; letter-spacing:-.5px;}
@@ -244,6 +244,51 @@ html.dark #fsInfo #fsPrice.dn{text-shadow:0 0 18px rgba(214,36,110,.6);}
 #app.fs-mode #chartWrap, #app.fs-mode canvas{border-radius:0;}
 @keyframes popIn{from{opacity:0; transform:translateY(-6px) scale(.98);} to{opacity:1; transform:none;}}
 .dropdown-panel:not(.hidden){animation:popIn .16s ease-out;}
+
+/* ===== v5 enhancements ===== */
+#topbar{overflow-x:auto; flex-wrap:nowrap; scrollbar-width:none;}
+#topbar::-webkit-scrollbar{display:none;}
+#topbar > *{flex:none;}
+.chip-btn{white-space:nowrap;}
+@media (max-width:480px){ #topbar .chip-btn span{display:none;} #topbar .chip-btn{padding:6px 10px;} #topbar{gap:6px; padding:8px 8px;} }
+#btnTheme,#btnAlerts{font-size:15px; line-height:1;}
+#btnAlerts.active{box-shadow:0 0 14px rgba(245,166,35,.55);}
+#btnLive{position:absolute; right:60px; bottom:30px; z-index:7; display:none; align-items:center; gap:5px; padding:6px 11px; border-radius:999px; border:1px solid var(--border); background:var(--floatBg); color:var(--text); font-size:12px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.3); cursor:pointer;}
+#brickProg{position:absolute; right:0; z-index:6; display:none; flex-direction:column; gap:1px; padding:2px 4px; border-radius:6px 0 0 6px; background:var(--floatBg); border:1px solid var(--border); border-right:none; font-size:9px; line-height:1.25; font-weight:700; pointer-events:none; font-variant-numeric:tabular-nums;}
+#brickProg .u{color:var(--up);} #brickProg .d{color:var(--down);}
+#fsStatus{font-size:10px; font-weight:700; padding:1px 6px; border-radius:8px; background:rgba(245,166,35,.18); color:#f5a623; display:none;}
+#fsStatus.off{background:rgba(214,36,110,.18); color:#ff6b9d;}
+#alertToast{position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:200; max-width:92vw; display:none; padding:10px 14px; border-radius:14px; background:linear-gradient(135deg,#7461ee,#34a8d3); color:#fff; font-size:13px; font-weight:700; box-shadow:0 8px 28px rgba(0,0,0,.45);}
+#alertPanel{position:fixed; left:8px; right:8px; top:60px; max-width:420px; margin:0 auto; z-index:150; display:none; padding:12px; border-radius:16px; background:var(--panel); color:var(--text); border:1px solid var(--border); box-shadow:0 14px 40px rgba(0,0,0,.45); max-height:80vh; overflow-y:auto;}
+html.dark #alertPanel{background:linear-gradient(180deg,#10153a,#0a0d26);}
+#alertPanel h3{margin:0 0 6px; font-size:15px;} #alertPanel .xBtn{position:absolute; right:10px; top:8px; background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer;}
+#alertPanel .row input[type=number]{width:110px;}
+#alertPanel .aSub{font-size:11px; color:var(--muted); padding:6px 0 2px; font-weight:700; text-transform:uppercase; letter-spacing:.4px;}
+#alertPanel .aItem{display:flex; justify-content:space-between; align-items:center; padding:5px 8px; margin:3px 0; border-radius:10px; background:var(--panel2); font-size:12px;}
+#alertPanel .aItem button{background:none; border:none; color:var(--red); cursor:pointer; font-size:15px;}
+#alertPanel .aNote{font-size:11px; color:var(--muted); padding-top:8px; line-height:1.4;}
+#settingsDrawer .secHead{cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center;}
+#settingsDrawer .secHead::after{content:'▸'; font-size:12px; opacity:.7; transition:transform .15s;}
+#settingsDrawer .sec.open > .secHead::after{transform:rotate(90deg);}
+#settingsDrawer .secBody{display:none;}
+#settingsDrawer .sec.open > .secBody{display:block;}
+#settingsDrawer .sec{border-bottom:1px solid var(--border);}
+.sHide{display:none !important;}
+#setSearch{width:100%; box-sizing:border-box; padding:8px 12px; margin:4px 0 8px; border-radius:999px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-size:13px;}
+#presetBox{display:flex; gap:6px; align-items:center; margin-bottom:8px;}
+#presetBox select{flex:1; min-width:0;}
+
+/* ===== light-mode design (mirrors the dark glass look) ===== */
+html:not(.dark) #app{background:radial-gradient(130% 70% at 15% 0%,#e4e9ff 0%,#f6f7fc 55%);}
+html:not(.dark) #topbar{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(240,243,255,.92)); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-color:rgba(90,105,220,.16); box-shadow:0 8px 26px rgba(60,75,170,.14), inset 0 1px 0 rgba(255,255,255,.9);}
+html:not(.dark) .chip-btn{background:rgba(255,255,255,.8); border-color:rgba(90,105,220,.16);}
+html:not(.dark) .chip-btn.active{background:linear-gradient(135deg,#7461ee,#34a8d3);}
+html:not(.dark) #topbar select{background:rgba(255,255,255,.8); border-color:rgba(90,105,220,.16);}
+html:not(.dark) #main{border-color:rgba(90,105,220,.14); box-shadow:0 12px 34px rgba(60,75,170,.14), inset 0 1px 0 rgba(255,255,255,.9);}
+html:not(.dark) #chartWrap{background:radial-gradient(120% 80% at 20% 0%,#ffffff 0%,#edf0fb 70%);}
+html:not(.dark) #settingsDrawer, html:not(.dark) #alertPanel{background:linear-gradient(180deg,#ffffff,#eef1fb);}
+html:not(.dark) .dropdown-panel{background:rgba(255,255,255,.95); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);}
+html:not(.dark) #crosshairInfo, html:not(.dark) #fpTable{border-color:rgba(90,105,220,.16); box-shadow:0 6px 22px rgba(60,75,170,.16);}
 </style>
 </head>
 <body>
@@ -269,6 +314,8 @@ html.dark #fsInfo #fsPrice.dn{text-shadow:0 0 18px rgba(214,36,110,.6);}
     <div class="dropdown-wrap">
       <button class="chip-btn" id="btnDraw"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg><span>Draw</span></button>
     </div>
+    <button class="chip-btn" id="btnAlerts" title="Alerts">🔔</button>
+    <button class="chip-btn" id="btnTheme" title="Dark / Light">🌙</button>
     <button class="chip-btn" id="btnInstall" style="display:none">⬇ Install</button>
     <!-- kept (hidden) because the script still talks to them -->
     <button class="chip-btn" id="btnFav" style="display:none">☆</button>
@@ -280,10 +327,12 @@ html.dark #fsInfo #fsPrice.dn{text-shadow:0 0 18px rgba(214,36,110,.6);}
     <div id="chartWrap">
       <canvas id="chartCanvas"></canvas>
       <div id="priceLabel" style="display:none;"></div>
+      <div id="brickProg"></div>
+      <button id="btnLive" title="Jump to latest brick">⏭ Live</button>
       <div id="crosshairInfo" style="display:none;"></div>
       <div id="fpTable"></div>
       <div id="fsInfo" style="display:none;">
-        <div class="fsRow1"><span class="led" id="ledDotFs"></span><span id="fsSymbol"></span></div>
+        <div class="fsRow1"><span class="led" id="ledDotFs"></span><span id="fsSymbol"></span><span id="fsStatus"></span></div>
         <div class="fsRow2"><span id="fsPrice"></span><span id="fsChange"></span></div>
       </div>
       <div id="fsToolbar">
@@ -311,6 +360,8 @@ html.dark #fsInfo #fsPrice.dn{text-shadow:0 0 18px rgba(214,36,110,.6);}
   <div id="settingsDrawer">
     <button id="closeSettings">✕</button>
     <h3>Settings</h3>
+    <input id="setSearch" type="search" placeholder="Search settings…" autocomplete="off">
+    <div id="presetBox"><select id="presetSel"></select><button class="chip-btn" id="presetLoad">Load</button><button class="chip-btn" id="presetSave">Save…</button><button class="chip-btn" id="presetDel" title="Delete preset">🗑</button></div>
 
     <h4>Renko Chart (bricks)</h4>
     <div class="row">Box Mode
@@ -354,6 +405,8 @@ html.dark #fsInfo #fsPrice.dn{text-shadow:0 0 18px rgba(214,36,110,.6);}
     <div class="row">Up (Buy) Color <input type="color" id="colorStUp" value="#34d3b3"></div>
     <div class="row">Down (Sell) Color <input type="color" id="colorStDown" value="#7461ee"></div>
     <div class="row">Line Thickness <input type="number" id="stLineWidth" value="1.8" step="0.2" min="0.5" max="6"></div>
+    <div class="row">Buy Symbol <select id="stBuySym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option><option value="cross">✕ Cross</option><option value="none">None (hide)</option></select></div>
+    <div class="row">Sell Symbol <select id="stSellSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option><option value="cross">✕ Cross</option><option value="none">None (hide)</option></select></div>
     <div class="row">Line Style
       <select id="stLineStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
     </div>
@@ -396,6 +449,8 @@ html.dark #fsInfo #fsPrice.dn{text-shadow:0 0 18px rgba(214,36,110,.6);}
     <div class="row">Buy/Sell signal on EMA 1 &amp; EMA 2 cross <input type="checkbox" id="emaSignalOn" checked></div>
     <div class="row">Buy Signal Color <input type="color" id="colorEmaBuy" value="#089981"></div>
     <div class="row">Sell Signal Color <input type="color" id="colorEmaSell" value="#f23645"></div>
+    <div class="row">EMA Buy Symbol <select id="emaBuySym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option><option value="cross">✕ Cross</option><option value="none">None (hide)</option></select></div>
+    <div class="row">EMA Sell Symbol <select id="emaSellSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option><option value="cross">✕ Cross</option><option value="none">None (hide)</option></select></div>
 
     <h4>ZLEMA + Kalman</h4>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Separate from the EMA lines, so you can show both together. Price is smoothed with a Kalman filter, then a zero-lag EMA is taken on the bricks. Turn it on from the 📊 Indicators menu. Period 0 hides a line.</div>
@@ -556,6 +611,7 @@ const state = {
     boxDivisor: 46, rlDivisor: 12,
     zlSource: 'hlc3', zlPeriod: 55,                    // period3 default 55
     emaFillOn: false, emaFillOpacity: 20,              // shaded area between EMA 1 and EMA 2
+    stBuySym: 'triangle', stSellSym: 'triangle', emaBuySym: 'triangle', emaSellSym: 'triangle', // Buy/Sell marker symbols
     emaSignalOn: true,                                 // BUY / SELL markers where EMA 1 crosses EMA 2
     ichiConv: 9, ichiBase: 26, ichiSpanB: 52, ichiDisplacement: 26,
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
@@ -875,6 +931,7 @@ function onTick(price, t, qty, isBuy){
   if (!isFinite(price)) return;
   noteData();
   state.livePrice = price;
+  try{ Alerts.checkPrice(price); }catch(e){}
   if (qty > 0){ try{ ClassicRenko.addTrade(price, qty, isBuy); }catch(e){} } // footprint volume (can never block brick forming)
   const lc = ClassicRenko.lastClose, rc = RenkoEngine.lastClose;
   const tt = t || Date.now();
@@ -1420,6 +1477,7 @@ const Indicators = {
     if (ind.reversalZones) this.computeReversalZones(c);
     if (ind.breakoutStats) this.computeBreakoutStats(c);
     if (ind.sessionBreaks) this.computeSessionBreaks(state.classicRenkoBricks);
+    try{ Alerts.checkSignals(); }catch(e){}
   },
 
   // Session-break marks (TradingView-style): a vertical dashed line every N hours (clock-
@@ -1715,7 +1773,7 @@ function srcValue(bar, mode){
    --------------------------------------------------------------------- */
 const Render = {
   canvas: null, ctx: null, dpr: 1,
-  padRight: 58, padTop: 10, padBottom: 22,
+  padRight: 52, padTop: 10, padBottom: 22,
 
   init(){
     this.canvas = document.getElementById('chartCanvas');
@@ -1744,6 +1802,7 @@ const Render = {
     this.canvas.style.width = w+'px'; this.canvas.style.height = h+'px';
     this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
     this.w = w; this.h = h;
+    try{ this.drawNow(); }catch(e){} // canvas was just cleared by the resize — repaint in the same frame
   },
 
   bindInteractions(){
@@ -2016,19 +2075,26 @@ const Render = {
     this.draw();
   },
 
+  // draw() is coalesced onto one requestAnimationFrame — many callers can ask for a repaint in the same
+  // frame (ticks, pan, settings) but the canvas is painted at most once per frame. drawNow() paints immediately.
   draw(){
+    if (this._rafId) return;
+    this._rafId = requestAnimationFrame(()=>{ this._rafId = 0; try{ this.drawNow(); }catch(e){ console.error('draw failed', e); } });
+  },
+  drawNow(){
     const ctx = this.ctx;
     ctx.clearRect(0,0,this.w,this.h);
-    if (state.theme==='dark'){
-      const bg = ctx.createLinearGradient(0,0,0,this.h); bg.addColorStop(0,'#0d1236'); bg.addColorStop(1,'#060919');
-      ctx.fillStyle = bg;
-    } else ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0,0,this.w,this.h);
-    if (state.theme==='dark'){
-      const hp = this.hexPattern(ctx);
+    const isDark = state.theme==='dark';
+    {
+      const bg = ctx.createLinearGradient(0,0,0,this.h);
+      if (isDark){ bg.addColorStop(0,'#0d1236'); bg.addColorStop(1,'#060919'); }
+      else { bg.addColorStop(0,'#ffffff'); bg.addColorStop(1,'#edf0fb'); }
+      ctx.fillStyle = bg; ctx.fillRect(0,0,this.w,this.h);
+      const hp = this.hexPattern(ctx, isDark);
       if (hp){ ctx.fillStyle = hp; ctx.fillRect(0,0,this.w,this.h);
         const fade = ctx.createLinearGradient(0,0,this.w,this.h);
-        fade.addColorStop(0,'rgba(6,9,25,0)'); fade.addColorStop(1,'rgba(6,9,25,.9)');
+        if (isDark){ fade.addColorStop(0,'rgba(6,9,25,0)'); fade.addColorStop(1,'rgba(6,9,25,.9)'); }
+        else { fade.addColorStop(0,'rgba(255,255,255,0)'); fade.addColorStop(1,'rgba(237,240,251,.92)'); }
         ctx.fillStyle = fade; ctx.fillRect(0,0,this.w,this.h); }
     }
 
@@ -2116,6 +2182,8 @@ const Render = {
     this.lastPxPerBar = renderPxPerBar;
     this.lastMin = min; this.lastMax = max; // cached for yToPrice() — used when placing a horizontal line
     this.drawUserLines(ctx, xToPx, yToPx);
+    try{ Alerts.drawLines(ctx, yToPx, this.w-this.padRight); }catch(e){}
+    { const lb = document.getElementById('btnLive'); if (lb) lb.style.display = (state.offsetBars > -RIGHT_GAP_BARS + 1.5 || state.yZoom !== 1) ? 'flex' : 'none'; }
     if (state.crosshair){
       this.drawCrosshair(ctx, state.crosshair, series, startIdx, endIdx, xToPx, yToPx, min, max, rightIndex);
     }
@@ -2189,8 +2257,9 @@ const Render = {
     // price label on the right axis
     const price = max - (ch.y-this.padTop)/(plotBottom-this.padTop)*(max-min);
     ctx.fillStyle = '#171c40'; ctx.fillRect(plotRight, ch.y-9, this.padRight, 18);
-    ctx.fillStyle = '#ffffff'; ctx.font='10px sans-serif'; ctx.textAlign='left';
-    ctx.fillText(fmt(price), plotRight+4, ch.y+3);
+    ctx.fillStyle = '#ffffff'; ctx.font='9px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='middle';
+    ctx.fillText(this.axisFmt(price), plotRight+3, ch.y);
+    ctx.textBaseline='alphabetic';
 
     // open / close of the selected brick, drawn just above it
     const sel = series[idx];
@@ -2227,11 +2296,30 @@ const Render = {
     ctx.restore();
   },
 
+  // "Nice" price ticks (1/2/2.5/5 x 10^n) ~every 45px, like TradingView — round numbers, evenly spaced
+  niceTicks(min, max){
+    const plotH = this.h - this.padTop - this.padBottom;
+    const target = Math.max(2, Math.floor(plotH/45));
+    const raw = (max-min)/target;
+    if (!(raw>0)) return {ticks:[], step:1};
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const n = raw/mag;
+    const step = (n<=1?1 : n<=2?2 : n<=2.5?2.5 : n<=5?5 : 10) * mag;
+    const ticks = [];
+    for (let v=Math.ceil(min/step)*step; v<=max+step*1e-9; v+=step) ticks.push(Math.round(v/step)*step);
+    return {ticks, step};
+  },
+  axisFmt(v, step){
+    if (v==null || isNaN(v)) return '—';
+    let dec = v>=1000 ? 2 : 4;
+    if (step && step>=1 && v>=1000) dec = (step%1===0) ? 2 : 2; // BTC style: always 2 decimals
+    return v.toLocaleString('en-US', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+  },
   drawGrid(ctx, min, max, yToPx){
     ctx.strokeStyle = state.theme==='dark' ? 'rgba(120,130,210,.10)' : '#eef0f3'; ctx.lineWidth=1;
-    for (let i=0;i<=5;i++){
-      const price = min + (max-min)*i/5;
-      const y = yToPx(price);
+    const {ticks} = this.niceTicks(min, max);
+    for (const price of ticks){
+      const y = Math.round(yToPx(price))+0.5;
       ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(this.w-this.padRight,y); ctx.stroke();
     }
   },
@@ -2306,8 +2394,8 @@ const Render = {
     ctx.globalAlpha = 0.5; // faded colour for the live brick
     ctx.fillStyle = g.dir>0 ? state.settings.colors.up : state.settings.colors.down;
     if (state.theme==='dark'){ ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 16; }
-    { const bwi = Math.max(2, bw-1), hh = Math.max(2, yBot-yTop-1);
-      this.rrPath(ctx, x-bw/2+0.5, yTop+0.5, bwi, hh, this.brickRadius(bwi,hh)); ctx.fill(); }
+    { const g = this.brickGap(bw), bwi = Math.max(1, bw-g), hh = Math.max(1, (yBot-yTop)-g);
+      this.rrPath(ctx, x-bw/2+g/2, yTop+g/2, bwi, hh, this.brickRadius(bwi,hh)); ctx.fill(); }
     ctx.restore();
   },
 
@@ -2351,14 +2439,15 @@ const Render = {
     return (c[k] = 'rgb('+r+','+g+','+b+')');
   },
   // faint hexagon lattice behind the bricks (dark mode only) — echoes the reference design
-  hexPattern(ctx){
-    if (this._hexPat) return this._hexPat;
+  hexPattern(ctx, dark){
+    const ck = dark ? '_hexPat' : '_hexPatL';
+    if (this[ck]) return this[ck];
     const cv = document.createElement('canvas'); cv.width = 18; cv.height = 30;
-    const g = cv.getContext('2d'); g.strokeStyle = 'rgba(130,145,255,.085)'; g.lineWidth = 1;
+    const g = cv.getContext('2d'); g.strokeStyle = dark ? 'rgba(130,145,255,.085)' : 'rgba(90,105,220,.09)'; g.lineWidth = 1;
     [[0,0],[18,0],[9,15],[-9,15],[27,15],[0,30],[18,30]].forEach(([cx,cy])=>{
       g.beginPath(); g.moveTo(cx,cy-10); g.lineTo(cx+9,cy-5); g.lineTo(cx+9,cy+5); g.lineTo(cx,cy+10); g.lineTo(cx-9,cy+5); g.lineTo(cx-9,cy-5); g.closePath(); g.stroke();
     });
-    return (this._hexPat = ctx.createPattern(cv,'repeat'));
+    return (this[ck] = ctx.createPattern(cv,'repeat'));
   },
   // rounded-rect path (all four corners) — used for Renko bricks
   rrPath(ctx, x, y, w, h, r){
@@ -2370,7 +2459,28 @@ const Render = {
     ctx.lineTo(x, y+r); ctx.arcTo(x, y, x+r, y, r);
     ctx.closePath();
   },
-  brickRadius(w, h){ return Math.min(4, w*0.22, h*0.3); },
+  // Buy/Sell marker symbol (no text). kind: triangle|arrow|circle|diamond|square|cross|none. bull = points up.
+  signalSym(ctx, kind, cx, cy, sz, bull, color){
+    if (kind === 'none') return;
+    const d = bull ? -1 : 1; // -1 = up on screen
+    ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (kind === 'circle'){ ctx.arc(cx, cy, sz*0.85, 0, Math.PI*2); ctx.fill(); }
+    else if (kind === 'square'){ ctx.rect(cx-sz*0.8, cy-sz*0.8, sz*1.6, sz*1.6); ctx.fill(); }
+    else if (kind === 'diamond'){ ctx.moveTo(cx, cy-sz*1.1); ctx.lineTo(cx+sz*0.9, cy); ctx.lineTo(cx, cy+sz*1.1); ctx.lineTo(cx-sz*0.9, cy); ctx.closePath(); ctx.fill(); }
+    else if (kind === 'cross'){ ctx.lineWidth = Math.max(1.5, sz*0.35); ctx.moveTo(cx-sz*0.8, cy-sz*0.8); ctx.lineTo(cx+sz*0.8, cy+sz*0.8); ctx.moveTo(cx+sz*0.8, cy-sz*0.8); ctx.lineTo(cx-sz*0.8, cy+sz*0.8); ctx.stroke(); }
+    else if (kind === 'arrow'){
+      ctx.moveTo(cx, cy+d*sz*1.1); ctx.lineTo(cx-sz*0.95, cy+d*sz*0.0); ctx.lineTo(cx-sz*0.35, cy+d*sz*0.0); ctx.lineTo(cx-sz*0.35, cy-d*sz*1.1);
+      ctx.lineTo(cx+sz*0.35, cy-d*sz*1.1); ctx.lineTo(cx+sz*0.35, cy+d*sz*0.0); ctx.lineTo(cx+sz*0.95, cy+d*sz*0.0); ctx.closePath(); ctx.fill();
+    }
+    else { // triangle
+      ctx.moveTo(cx, cy+d*sz*0.9); ctx.lineTo(cx-sz, cy-d*sz*0.7); ctx.lineTo(cx+sz, cy-d*sz*0.7); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  },
+  brickRadius(w, h){ return Math.min(2, w*0.12, h*0.15); },
+  // gap between neighbouring bricks: 1 device pixel, and none at all when bricks are tiny
+  brickGap(bw){ return bw < 3 ? 0 : 1/(this.dpr||1); },
   drawRenko(ctx, visible, startIdx, xToPx, yToPx, renderPxPerBar){
     // Edge-to-edge solid boxes, width fixed to the column spacing we already committed to
     // above — no per-brick self-referential sizing, so this can never explode or collapse.
@@ -2395,13 +2505,13 @@ const Render = {
         this.rrPath(ctx, x-bw/2+0.5, yTop+0.5, Math.max(2,bw-1), hh, this.brickRadius(bw,hh)); ctx.stroke();
         return;
       }
-      { // rounded brick with a hairline gap between neighbours
-        const bwi = Math.max(2, bw-1), hh = Math.max(2, yBot-yTop-1);
+      { // brick edge-to-edge; separation is only ONE DEVICE pixel (TradingView style)
+        const g = this.brickGap(bw), bwi = Math.max(1, bw-g), hh = Math.max(1, (yBot-yTop)-g);
         const base = up ? state.settings.colors.up : state.settings.colors.down;
         const gr = ctx.createLinearGradient(0, yTop, 0, yTop+hh);
-        gr.addColorStop(0, this.shade(base, .16)); gr.addColorStop(1, this.shade(base, -.14));
+        gr.addColorStop(0, this.shade(base, .10)); gr.addColorStop(1, this.shade(base, -.08));
         ctx.fillStyle = gr;
-        this.rrPath(ctx, x-bw/2+0.5, yTop+0.5, bwi, hh, this.brickRadius(bwi,hh)); ctx.fill();
+        this.rrPath(ctx, x-bw/2+g/2, yTop+g/2, bwi, hh, this.brickRadius(bwi,hh)); ctx.fill();
       }
     });
   },
@@ -2497,21 +2607,32 @@ const Render = {
   },
 
   drawPriceScale(ctx, min, max, yToPx, lastPrice){
-    ctx.fillStyle = '#787b86'; ctx.font='10px sans-serif'; ctx.textAlign='left';
-    for (let i=0;i<=5;i++){
-      const price = min + (max-min)*i/5;
+    ctx.fillStyle = '#787b86'; ctx.font='9px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='middle';
+    const {ticks, step} = this.niceTicks(min, max);
+    const ly = lastPrice!=null ? yToPx(lastPrice) : -999;
+    for (const price of ticks){
       const y = yToPx(price);
-      ctx.fillText(fmt(price), this.w-this.padRight+4, y+3);
+      if (Math.abs(y-ly) < 12) continue; // don't collide with the live price tag
+      ctx.fillText(this.axisFmt(price, step), this.w-this.padRight+3, y);
     }
+    ctx.textBaseline='alphabetic';
   },
 
   drawTimeAxis(ctx, series, startIdx, endIdx, xToPx){
     ctx.fillStyle='#787b86'; ctx.font='10px sans-serif'; ctx.textAlign='center';
-    const step = Math.max(1, Math.floor((endIdx-startIdx)/6));
-    for (let i=startIdx;i<=endIdx;i+=step){
+    const daily = CFG.tfMs[state.tf] >= 86400000, sec = CFG.tfMs[state.tf] < 60000;
+    const plotRight = this.w - this.padRight;
+    let lastLeft = Infinity, lastTxt = '';
+    // walk right-to-left so the newest labels stay put while panning; skip any label that would touch its neighbour
+    for (let i=endIdx; i>=startIdx; i--){
       const b = series[i]; if (!b) continue;
-      const label = CFG.tfMs[state.tf] >= 86400000 ? fmtDateIST(b.t) : fmtTimeIST(b.t);
-      ctx.fillText(label, xToPx(i), this.h-6);
+      const x = xToPx(i); if (x > plotRight - 4 || x < 8) continue;
+      const label = daily ? fmtDateIST(b.t) : fmtTimeIST(b.t, sec);
+      if (label === lastTxt) continue;
+      const w = ctx.measureText(label).width;
+      if (x + w/2 + 10 > lastLeft) continue;
+      ctx.fillText(label, x, this.h-6);
+      lastLeft = x - w/2; lastTxt = label;
     }
   },
 
@@ -2519,11 +2640,32 @@ const Render = {
     const el = document.getElementById('priceLabel');
     el.style.display='block';
     el.style.top = (yToPx(price)-8)+'px';
-    el.textContent = fmt(price);
+    el.textContent = this.axisFmt(price);
     const up = this._priceUp !== false, col = up ? state.settings.colors.up : state.settings.colors.down;
     el.style.background = 'linear-gradient(135deg,'+this.shade(col,.1)+','+this.shade(col,-.12)+')';
     el.style.color = up ? '#04141a' : '#ffffff';
     el.style.boxShadow = '0 0 14px '+col+'88';
+    this.updateBrickProg(price, yToPx);
+  },
+  // distance (price points) to the next brick: continuation needs 1 box, reversal needs 2 boxes
+  brickProgress(price){
+    const R = ClassicRenko; if (R.lastClose == null) return null;
+    const box = R.boxSizeAt(price); if (!(box > 0)) return null;
+    const L = R.lastClose, d = R.dir;
+    let up, dn;
+    if (d >= 0){ up = (L+box)-price; dn = d===1 ? price-(L-2*box) : price-(L-box); }
+    else { dn = price-(L-box); up = (L+2*box)-price; }
+    return { up: Math.max(0, up), dn: Math.max(0, dn) };
+  },
+  updateBrickProg(price, yToPx){
+    const el = document.getElementById('brickProg'); if (!el) return;
+    const bp = this.brickProgress(price);
+    if (!bp || state.livePrice == null){ el.style.display = 'none'; return; }
+    const f = v => v>=100 ? v.toFixed(0) : v>=10 ? v.toFixed(1) : v>=1 ? v.toFixed(2) : v.toFixed(4);
+    el.innerHTML = `<span class="u">▲ ${f(bp.up)}</span><span class="d">▼ ${f(bp.dn)}</span>`;
+    el.style.display = 'flex';
+    const y = yToPx(price);
+    el.style.top = ((y + 12 + 30 > this.h - this.padBottom) ? (y - 10 - 28) : (y + 12)) + 'px';
   }
 };
 
@@ -2654,15 +2796,11 @@ const Overlays = {
           const b = bricks[i - startIdx]; if (!b) continue;
           const x = xToPx(i);
           if (s1 > 0){ // EMA 1 crossed above EMA 2 -> BUY, marker under the brick
-            const y = yToPx(Math.min(b.o, b.c)) + 6;
-            ctx.fillStyle = col.emaBuy;
-            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - sz, y + sz*1.5); ctx.lineTo(x + sz, y + sz*1.5); ctx.closePath(); ctx.fill();
-            ctx.fillText('BUY', x, y + sz*1.5 + 11);
+            const y = yToPx(Math.min(b.o, b.c)) + 6 + sz;
+            Render.signalSym(ctx, st.emaBuySym || 'triangle', x, y, sz, true, col.emaBuy);
           } else {     // EMA 1 crossed below EMA 2 -> SELL, marker above the brick
-            const y = yToPx(Math.max(b.o, b.c)) - 6;
-            ctx.fillStyle = col.emaSell;
-            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - sz, y - sz*1.5); ctx.lineTo(x + sz, y - sz*1.5); ctx.closePath(); ctx.fill();
-            ctx.fillText('SELL', x, y - sz*1.5 - 4);
+            const y = yToPx(Math.max(b.o, b.c)) - 6 - sz;
+            Render.signalSym(ctx, st.emaSellSym || 'triangle', x, y, sz, false, col.emaSell);
           }
         }
         ctx.restore();
@@ -2737,13 +2875,8 @@ const Overlays = {
       if (i>0 && dir[i]!==dir[i-1] && candles[i]){
         const bull = dir[i]===1;
         const color = bull ? stCol().up : stCol().down;
-        const my = bull ? yToPx(candles[i].l)+16 : yToPx(candles[i].h)-16;
-        ctx.fillStyle = color; ctx.beginPath();
-        if (bull){ ctx.moveTo(x,my-6); ctx.lineTo(x-5,my+3); ctx.lineTo(x+5,my+3); }
-        else { ctx.moveTo(x,my+6); ctx.lineTo(x-5,my-3); ctx.lineTo(x+5,my-3); }
-        ctx.closePath(); ctx.fill();
-        ctx.font='bold 10px sans-serif'; ctx.textAlign='center';
-        ctx.fillText(bull ? 'BUY' : 'SELL', x, bull ? my+16 : my-10);
+        const my = bull ? yToPx(candles[i].l)+12 : yToPx(candles[i].h)-12;
+        Render.signalSym(ctx, bull ? (state.settings.stBuySym || 'triangle') : (state.settings.stSellSym || 'triangle'), x, my, 5, bull, color);
       }
     }
   },
@@ -2765,13 +2898,8 @@ const Overlays = {
       if (i>0 && dir[i]!==dir[i-1] && b){
         const bull = dir[i]===1;
         const color = bull ? stCol().up : stCol().down;
-        const my = bull ? yToPx(Math.min(b.o,b.c))+16 : yToPx(Math.max(b.o,b.c))-16;
-        ctx.fillStyle = color; ctx.beginPath();
-        if (bull){ ctx.moveTo(x,my-6); ctx.lineTo(x-5,my+3); ctx.lineTo(x+5,my+3); }
-        else { ctx.moveTo(x,my+6); ctx.lineTo(x-5,my-3); ctx.lineTo(x+5,my-3); }
-        ctx.closePath(); ctx.fill();
-        ctx.font='bold 10px sans-serif'; ctx.textAlign='center';
-        ctx.fillText(bull ? 'BUY' : 'SELL', x, bull ? my+16 : my-10);
+        const my = bull ? yToPx(Math.min(b.o,b.c))+12 : yToPx(Math.max(b.o,b.c))-12;
+        Render.signalSym(ctx, bull ? (state.settings.stBuySym || 'triangle') : (state.settings.stSellSym || 'triangle'), x, my, 5, bull, color);
       }
     }
     ctx.setLineDash([]);
@@ -2934,6 +3062,12 @@ function setStatus(live, text){
     if (mode!=='live') el.classList.remove('tick');
     el.title = text || mode;
   });
+  const stx = document.getElementById('fsStatus');
+  if (stx){
+    stx.style.display = mode==='live' ? 'none' : 'inline';
+    stx.className = mode==='offline' ? 'off' : '';
+    stx.textContent = mode==='live' ? '' : (mode==='loading' ? 'Connecting…' : ('Offline · reconnecting'));
+  }
 }
 // Banner UI removed per request — kept as a no-op so existing showBanner(...) call sites
 // elsewhere don't need to be touched.
@@ -3252,6 +3386,7 @@ function bindUI(){
     rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
+    stBuySym:'stBuySym', stSellSym:'stSellSym', emaBuySym:'emaBuySym', emaSellSym:'emaSellSym',
     vwapAnchor:'vwapAnchor', vwapWidth:'vwapWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle'
   };
@@ -3718,11 +3853,12 @@ function syncUIFromState(){
   const map = { rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
+    stBuySym:'stBuySym', stSellSym:'stSellSym', emaBuySym:'emaBuySym', emaSellSym:'emaSellSym',
     vwapAnchor:'vwapAnchor', vwapWidth:'vwapWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle' };
   Object.entries(map).forEach(([elId,key])=>{
     const el = document.getElementById(elId);
-    if (el) el.value = state.settings[key];
+    if (el && state.settings[key] != null) el.value = state.settings[key];
   });
   document.getElementById('colorUp').value = state.settings.colors.up;
   document.getElementById('colorDown').value = state.settings.colors.down;
@@ -3830,12 +3966,295 @@ function closePalette(){ document.getElementById('colPal').classList.remove('ope
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
 })();
 
+
+/* =========================================================================
+   v5 ENHANCEMENTS — Alerts, Presets, Settings accordion/search, shortcuts
+   ========================================================================= */
+const Alerts = {
+  KEY: 'ankitV4_alerts_v1',
+  cfg: { stFlip:false, emaCross:false, sound:true, vibrate:true, notify:false, awake:false },
+  prices: [],           // { id, sym, price }
+  seen: new Set(), ready: false, ctxKey: '', prev: null, prevSym: '', ac: null, wake: null, toastTimer: null,
+  load(){ try{ const o = JSON.parse(localStorage.getItem(this.KEY)||'{}'); if (o.cfg) Object.assign(this.cfg, o.cfg); if (Array.isArray(o.prices)) this.prices = o.prices; }catch(e){} },
+  save(){ try{ localStorage.setItem(this.KEY, JSON.stringify({ cfg:this.cfg, prices:this.prices })); }catch(e){} },
+  unlockAudio(){
+    try{ const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; this.ac = this.ac || new AC(); if (this.ac.state === 'suspended') this.ac.resume(); }catch(e){}
+  },
+  beep(){
+    try{
+      this.unlockAudio(); const ac = this.ac; if (!ac) return; const t = ac.currentTime;
+      [0, .24, .48].forEach((d,i)=>{
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine'; o.frequency.value = i===2 ? 1320 : 880;
+        g.gain.setValueAtTime(0.0001, t+d); g.gain.exponentialRampToValueAtTime(0.45, t+d+0.02); g.gain.exponentialRampToValueAtTime(0.0001, t+d+0.2);
+        o.connect(g); g.connect(ac.destination); o.start(t+d); o.stop(t+d+0.22);
+      });
+    }catch(e){}
+  },
+  toast(msg){
+    const el = document.getElementById('alertToast'); if (!el) return;
+    el.textContent = msg; el.style.display = 'block';
+    clearTimeout(this.toastTimer); this.toastTimer = setTimeout(()=>{ el.style.display = 'none'; }, 8000);
+  },
+  async notifyOS(title, body){
+    if (!this.cfg.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = { body, tag:'ankit-'+Date.now(), renotify:true, vibrate:[200,100,200] };
+    try{
+      if (navigator.serviceWorker){
+        const reg = await Promise.race([ navigator.serviceWorker.ready, new Promise(r=>setTimeout(r,1500)) ]);
+        if (reg && reg.showNotification){ await reg.showNotification(title, opts); return; }
+      }
+    }catch(e){}
+    try{ new Notification(title, opts); }catch(e){}
+  },
+  fire(title, body){
+    this.toast(title + (body ? ' — ' + body : ''));
+    if (this.cfg.sound) this.beep();
+    if (this.cfg.vibrate && navigator.vibrate){ try{ navigator.vibrate([250,120,250,120,400]); }catch(e){} }
+    this.notifyOS(title, body);
+  },
+  checkPrice(price){
+    if (this.prevSym !== state.symbol){ this.prevSym = state.symbol; this.prev = null; }
+    const prev = this.prev; this.prev = price;
+    if (prev == null || !this.prices.length) return;
+    let changed = false;
+    this.prices = this.prices.filter(a=>{
+      if (a.sym !== state.symbol) return true;
+      if ((prev < a.price && price >= a.price) || (prev > a.price && price <= a.price)){
+        this.fire('Price alert', `${displaySymbol(a.sym)} crossed ${this.fmtP(a.price)}`); changed = true; return false;
+      }
+      return true;
+    });
+    if (changed){ this.save(); this.renderList(); this.refreshBell(); }
+  },
+  fmtP(v){ return Render.axisFmt(v); },
+  checkSignals(){
+    if (!this.cfg.stFlip && !this.cfg.emaCross) return;
+    const bricks = state.classicRenkoBricks, n = bricks.length; if (n < 4) return;
+    const ctxKey = state.symbol + '|' + state.tf;
+    if (ctxKey !== this.ctxKey){ this.ctxKey = ctxKey; this.ready = false; this.seen.clear(); }
+    const ind = state.indicators, found = [];
+    if (this.cfg.stFlip && ind.supertrend){
+      const dir = Indicators.supertrendRenko.dir;
+      for (let i=Math.max(1,n-3); i<n; i++){
+        if (dir[i]==null || dir[i-1]==null || dir[i]===dir[i-1]) continue;
+        found.push({ key:`st|${bricks[i].t}|${bricks[i].c}`, title: dir[i]===1 ? 'Supertrend BUY' : 'Supertrend SELL', body:`${displaySymbol(state.symbol)} @ ${this.fmtP(bricks[i].c)}` });
+      }
+    }
+    const emas = ind.ema;
+    if (this.cfg.emaCross && ind.emaOn && emas && emas[0] && emas[1] && emas[0].on !== false && emas[1].on !== false){
+      const A = Indicators.emaRenko[emas[0].period], B = Indicators.emaRenko[emas[1].period];
+      if (A && B){
+        const signAt = (i)=>{ for (let k=i, c=0; k>=0 && c<12; k--, c++){ if (A[k]==null || B[k]==null) return 0; const d = A[k]-B[k]; if (d>0) return 1; if (d<0) return -1; } return 0; };
+        for (let i=Math.max(1,n-3); i<n; i++){
+          const s1 = signAt(i), s0 = signAt(i-1); if (!s1 || !s0 || s1===s0) continue;
+          found.push({ key:`ema|${bricks[i].t}|${bricks[i].c}`, title: s1>0 ? `EMA ${emas[0].period}/${emas[1].period} cross UP` : `EMA ${emas[0].period}/${emas[1].period} cross DOWN`, body:`${displaySymbol(state.symbol)} @ ${this.fmtP(bricks[i].c)}` });
+        }
+      }
+    }
+    for (const f of found){
+      if (this.seen.has(f.key)) continue;
+      this.seen.add(f.key);
+      if (this.ready) this.fire(f.title, f.body);
+    }
+    if (this.seen.size > 80){ const a = [...this.seen]; this.seen = new Set(a.slice(-40)); }
+    this.ready = true; // the first pass after load / symbol / timeframe change only records what already exists
+  },
+  drawLines(ctx, yToPx, plotRight){
+    const mine = this.prices.filter(a=>a.sym === state.symbol); if (!mine.length) return;
+    ctx.save(); ctx.strokeStyle = '#f5a623'; ctx.fillStyle = '#f5a623'; ctx.lineWidth = 1; ctx.setLineDash([2,4]); ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
+    for (const a of mine){
+      const y = yToPx(a.price); if (y < 0 || y > Render.h) continue;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotRight, y); ctx.stroke();
+      ctx.fillText('🔔 ' + this.fmtP(a.price), 4, y-3);
+    }
+    ctx.restore();
+  },
+  async setAwake(on){
+    this.cfg.awake = on; this.save();
+    try{
+      if (on && 'wakeLock' in navigator){ this.wake = await navigator.wakeLock.request('screen'); }
+      else if (this.wake){ await this.wake.release(); this.wake = null; }
+    }catch(e){ this.toast('Keep-screen-on not allowed here'); }
+  },
+  refreshBell(){
+    const b = document.getElementById('btnAlerts'); if (!b) return;
+    b.classList.toggle('active', this.cfg.stFlip || this.cfg.emaCross || this.prices.length > 0);
+  },
+  renderList(){
+    const box = document.getElementById('alertList'); if (!box) return;
+    const mine = this.prices.filter(a=>a.sym === state.symbol);
+    box.innerHTML = mine.length ? mine.map(a=>`<div class="aItem"><span>🔔 ${this.fmtP(a.price)}</span><button data-id="${a.id}" title="Delete">✕</button></div>`).join('') : '<div class="aNote" style="padding:2px 0">No price alerts for this symbol.</div>';
+    box.querySelectorAll('button').forEach(btn=>{ btn.onclick = ()=>{ this.prices = this.prices.filter(a=>String(a.id) !== btn.dataset.id); this.save(); this.renderList(); this.refreshBell(); Render.draw(); }; });
+  },
+  buildPanel(){
+    const el = document.createElement('div'); el.id = 'alertPanel';
+    el.innerHTML = `
+      <button class="xBtn" id="alertClose">✕</button>
+      <h3>🔔 Alerts</h3>
+      <div class="aSub">Signals</div>
+      <div class="row">Supertrend flip (Buy / Sell) <input type="checkbox" id="alStFlip"></div>
+      <div class="row">EMA 1 / EMA 2 cross <input type="checkbox" id="alEmaCross"></div>
+      <div class="aSub">Price level</div>
+      <div class="row"><input type="number" id="alPrice" placeholder="Price" step="any"> <span><button class="chip-btn" id="alUseLive">Live</button> <button class="chip-btn" id="alAdd">Add</button></span></div>
+      <div id="alertList"></div>
+      <div class="aSub">How to alert me</div>
+      <div class="row">Sound <input type="checkbox" id="alSound"></div>
+      <div class="row">Vibrate <input type="checkbox" id="alVibrate"></div>
+      <div class="row">Phone notification <input type="checkbox" id="alNotify"></div>
+      <div class="row">Keep screen on <input type="checkbox" id="alAwake"></div>
+      <div class="row"><button class="chip-btn" id="alTest" style="width:100%; justify-content:center">Test alert</button></div>
+      <div class="aNote">Alerts run inside this page: keep it open (use “Keep screen on”). If the phone sleeps or the browser closes, the live feed stops and no alert can fire. Phone notifications need notification permission; on Android they work best when the app is installed (PWA).</div>`;
+    document.body.appendChild(el);
+    const $ = id => document.getElementById(id);
+    $('alStFlip').checked = this.cfg.stFlip; $('alEmaCross').checked = this.cfg.emaCross; $('alSound').checked = this.cfg.sound;
+    $('alVibrate').checked = this.cfg.vibrate; $('alNotify').checked = this.cfg.notify && ('Notification' in window) && Notification.permission === 'granted'; $('alAwake').checked = this.cfg.awake;
+    $('alertClose').onclick = ()=>{ el.style.display = 'none'; };
+    $('alStFlip').onchange = e=>{ this.cfg.stFlip = e.target.checked; this.ready = false; this.save(); this.refreshBell();
+      if (e.target.checked && !state.indicators.supertrend) this.toast('Turn on Supertrend in Indicators for this alert'); };
+    $('alEmaCross').onchange = e=>{ this.cfg.emaCross = e.target.checked; this.ready = false; this.save(); this.refreshBell();
+      if (e.target.checked && !state.indicators.emaOn) this.toast('Turn on EMA in Indicators for this alert'); };
+    $('alSound').onchange = e=>{ this.cfg.sound = e.target.checked; this.unlockAudio(); this.save(); };
+    $('alVibrate').onchange = e=>{ this.cfg.vibrate = e.target.checked; this.save(); };
+    $('alNotify').onchange = async e=>{
+      if (!e.target.checked){ this.cfg.notify = false; this.save(); return; }
+      if (!('Notification' in window)){ e.target.checked = false; this.toast('Notifications not supported in this browser'); return; }
+      let perm = Notification.permission; if (perm !== 'granted') perm = await Notification.requestPermission();
+      this.cfg.notify = perm === 'granted'; e.target.checked = this.cfg.notify; this.save();
+      if (!this.cfg.notify) this.toast('Notification permission was not granted');
+    };
+    $('alAwake').onchange = e=>{ this.setAwake(e.target.checked); };
+    $('alUseLive').onclick = ()=>{ if (state.livePrice != null) $('alPrice').value = state.livePrice; };
+    $('alAdd').onclick = ()=>{
+      const v = parseFloat($('alPrice').value); if (!(v > 0)) return;
+      this.prices.push({ id: Date.now(), sym: state.symbol, price: v }); $('alPrice').value = '';
+      this.prev = null; this.save(); this.renderList(); this.refreshBell(); Render.draw();
+    };
+    $('alTest').onclick = ()=>{ this.unlockAudio(); this.fire('Test alert', 'Sound / vibration / notification check'); };
+    this.renderList();
+    return el;
+  },
+  init(){
+    this.load();
+    const toast = document.createElement('div'); toast.id = 'alertToast'; toast.onclick = ()=>{ toast.style.display = 'none'; }; document.body.appendChild(toast);
+    const panel = this.buildPanel();
+    document.getElementById('btnAlerts').onclick = ()=>{ this.unlockAudio(); this.renderList(); panel.style.display = panel.style.display === 'block' ? 'none' : 'block'; };
+    document.addEventListener('pointerdown', ()=> this.unlockAudio(), { once:true, capture:true });
+    document.addEventListener('visibilitychange', ()=>{ if (!document.hidden && this.cfg.awake) this.setAwake(true); });
+    if (this.cfg.awake) this.setAwake(true);
+    this.refreshBell();
+  }
+};
+
+const BUILTIN_PRESETS = {
+  'Scalping 1s': { tf:'1s',  settings:{ boxMode:'auto', boxDivisor:46, stPeriod:7,  stMult:2 } },
+  'Swing 15m':   { tf:'15m', settings:{ boxMode:'auto', boxDivisor:18, stPeriod:10, stMult:3 } }
+};
+const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','emaFillOn','emaFillOpacity','emaSignalOn','lineWidth','lineStyle','vwapAnchor','vwapWidth'];
+const PRESET_KEY = 'ankitV4_presets_v1';
+function loadUserPresets(){ try{ return JSON.parse(localStorage.getItem(PRESET_KEY)||'{}') || {}; }catch(e){ return {}; } }
+function saveUserPresets(o){ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){} }
+function capturePreset(){
+  const S = state.settings, o = {};
+  PRESET_KEYS.forEach(k=>{ if (S[k] !== undefined) o[k] = S[k]; });
+  const I = state.indicators;
+  return { tf: state.tf, settings:o, colors:{ ...S.colors }, ema: I.ema.map(e=>({ ...e })),
+           ind:{ supertrend:!!I.supertrend, emaOn:!!I.emaOn, zlkOn:!!I.zlkOn, sessionBreaks:!!I.sessionBreaks, vwap:!!I.vwap } };
+}
+async function applyPreset(pr){
+  Object.assign(state.settings, pr.settings || {});
+  if (pr.colors) Object.assign(state.settings.colors, pr.colors);
+  if (pr.ema) state.indicators.ema = pr.ema.map(e=>({ ...e }));
+  if (pr.ind) Object.assign(state.indicators, pr.ind);
+  state.lastAtrSymbol = null;
+  let tfChanged = false;
+  if (pr.tf && pr.tf !== state.tf && CFG.tfMs[pr.tf]){ state.tf = pr.tf; tfChanged = true; }
+  syncUIFromState(); saveLayout();
+  if (tfChanged){ await loadSymbolAndTf(); }
+  else { await applyAtrRenkoSizing(); ClassicRenko.reset(state.baseCandles); RenkoEngine.reset(state.baseCandles); Indicators.recompute(); }
+  showBoxModeUI(); Render.draw();
+}
+
+function setupEnhancements(){
+  const $ = id => document.getElementById(id);
+  Alerts.init();
+
+  // ---- Jump to live ----
+  $('btnLive').onclick = ()=>{ state.offsetBars = -RIGHT_GAP_BARS; state.yZoom = 1; Render.draw(); };
+
+  // ---- Dark / light shortcut ----
+  const themeBtn = $('btnTheme');
+  const syncThemeBtn = ()=>{ themeBtn.textContent = state.theme === 'dark' ? '☀️' : '🌙'; };
+  themeBtn.onclick = ()=>{ const t = $('darkModeToggle'); t.checked = !t.checked; t.onchange({ target:t }); syncThemeBtn(); };
+  syncThemeBtn();
+  $('darkModeToggle').addEventListener('change', syncThemeBtn);
+
+  // ---- Presets ----
+  const sel = $('presetSel');
+  const fillPresets = (keep)=>{
+    const user = loadUserPresets();
+    sel.innerHTML = '<optgroup label="Built-in (starting points)">' + Object.keys(BUILTIN_PRESETS).map(n=>`<option value="b:${n}">${n}</option>`).join('') + '</optgroup>' +
+      (Object.keys(user).length ? '<optgroup label="My presets">' + Object.keys(user).map(n=>`<option value="u:${n}">${n}</option>`).join('') + '</optgroup>' : '');
+    if (keep) sel.value = keep;
+  };
+  fillPresets();
+  $('presetLoad').onclick = async ()=>{
+    const v = sel.value; if (!v) return;
+    const name = v.slice(2), pr = v[0]==='b' ? BUILTIN_PRESETS[name] : loadUserPresets()[name];
+    if (pr){ await applyPreset(pr); Alerts.toast('Preset loaded: ' + name); }
+  };
+  $('presetSave').onclick = ()=>{
+    const name = (prompt('Preset name (e.g. Scalping BTC):') || '').trim(); if (!name) return;
+    const u = loadUserPresets(); u[name] = capturePreset(); saveUserPresets(u); fillPresets('u:'+name); Alerts.toast('Preset saved: ' + name);
+  };
+  $('presetDel').onclick = ()=>{
+    const v = sel.value; if (!v || v[0] !== 'u'){ Alerts.toast('Built-in presets cannot be deleted'); return; }
+    if (!confirm('Delete preset "' + v.slice(2) + '"?')) return;
+    const u = loadUserPresets(); delete u[v.slice(2)]; saveUserPresets(u); fillPresets();
+  };
+
+  // ---- Settings drawer: accordion sections + search ----
+  const dr = $('settingsDrawer'), h3 = dr.querySelector('h3');
+  const kids = Array.from(dr.children), startAt = kids.indexOf(h3) + 1;
+  const sections = []; let cur = null;
+  for (const el of kids.slice(startAt)){
+    if (el.id === 'setSearch' || el.id === 'presetBox') continue;
+    if (el.tagName === 'H4'){
+      const sec = document.createElement('div'); sec.className = 'sec';
+      const body = document.createElement('div'); body.className = 'secBody';
+      dr.insertBefore(sec, el); sec.appendChild(el); sec.appendChild(body);
+      el.classList.add('secHead'); el.onclick = ()=>{ if (!$('setSearch').value) sec.classList.toggle('open'); };
+      cur = { sec, body, head: el }; sections.push(cur);
+    } else if (cur){ cur.body.appendChild(el); }
+  }
+  if (sections[0]) sections[0].sec.classList.add('open');
+  const search = $('setSearch');
+  let openBefore = null;
+  search.oninput = ()=>{
+    const q = search.value.trim().toLowerCase();
+    dr.querySelectorAll('.sHide').forEach(e=>e.classList.remove('sHide'));
+    if (!q){ if (openBefore){ sections.forEach((s,i)=> s.sec.classList.toggle('open', openBefore[i])); openBefore = null; } return; }
+    if (!openBefore) openBefore = sections.map(s=>s.sec.classList.contains('open'));
+    for (const s of sections){
+      const headHit = s.head.textContent.toLowerCase().includes(q);
+      if (headHit){ s.sec.classList.add('open'); continue; }
+      const rows = Array.from(s.body.querySelectorAll('.row, .emaRow'));
+      const hits = rows.filter(r=> r.textContent.toLowerCase().includes(q));
+      if (!hits.length){ s.sec.classList.add('sHide'); continue; }
+      rows.forEach(r=>{ if (!hits.includes(r)) r.classList.add('sHide'); });
+      Array.from(s.body.children).forEach(c=>{ if (!c.matches('.row, .emaRow') && !c.querySelector('.row, .emaRow')) c.classList.add('sHide'); });
+      s.sec.classList.add('open');
+    }
+  };
+}
+
 window.addEventListener('DOMContentLoaded', async ()=>{
   primeSymbolsFromCache();
   loadLayout();
   Render.init();
   bindUI();
   syncUIFromState();
+  try{ setupEnhancements(); }catch(e){ console.error('enhancements', e); }
   refreshSymbolsFromBinance(); // fills the picker with every perpetual (runs alongside the first chart load)
   await loadSymbolAndTf();
 });
