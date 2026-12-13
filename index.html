@@ -539,7 +539,10 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Price Grid Lines <input type="checkbox" id="gridOn"></div>
     <div class="row">Chart Background <select id="bgStyle">
       <option value="honey">Honeycomb</option><option value="clean">Clean (flat)</option><option value="soft">Soft gradient</option><option value="spotlight">Spotlight</option>
-      <option value="carbon">Carbon (neutral)</option><option value="glow">Glow + dots + watermark</option></select></div>
+      <option value="carbon">Carbon (neutral)</option><option value="ocean">Ocean (blue-teal)</option><option value="violet">Violet</option><option value="custom">Custom colour</option>
+      <option value="glow">Glow + dots + watermark</option></select></div>
+    <div class="row">Custom Background Colour <input type="color" id="bgColor" value="#0b0f1e"></div>
+    <div class="row">Ghost Brick Opacity <span style="display:flex; align-items:center; gap:8px"><input type="range" id="ghostAlpha" min="5" max="100" step="1" style="width:110px"><span id="ghostAlphaVal" style="min-width:34px; text-align:right">24%</span></span></div>
     <div class="row">Up Color <input type="color" id="colorUp" value="#34d3b3"></div>
     <div class="row">Down Color <input type="color" id="colorDown" value="#d6246e"></div>
     <div class="row" style="display:none">Renko Line Up Color <input type="color" id="colorRenkoLine" value="#2962ff"></div>
@@ -678,6 +681,8 @@ const state = {
     emaFillOn: false, emaFillOpacity: 20,              // shaded area between EMA 1 and EMA 2
     stBuySym: 'triangle', stSellSym: 'triangle', emaBuySym: 'triangle', emaSellSym: 'triangle', // Buy/Sell marker symbols
     bgStyle: 'honey', // chart background style
+    bgColor: '#0b0f1e', // used by the 'custom' background
+    ghostAlpha: 24,     // live (ghost) brick opacity, percent
     gridOn: false,    // horizontal price grid lines
     emaSignalOn: true,                                 // BUY / SELL markers where EMA 1 crosses EMA 2
     ichiConv: 9, ichiBase: 26, ichiSpanB: 52, ichiDisplacement: 26,
@@ -2448,7 +2453,7 @@ const Render = {
       return;
     }
     ctx.save();
-    ctx.globalAlpha = 0.24; // very faded colour for the live (ghost) brick
+    ctx.globalAlpha = Math.min(1, Math.max(0.05, (state.settings.ghostAlpha ?? 24) / 100)); // faded colour for the live (ghost) brick
     ctx.fillStyle = g.dir>0 ? state.settings.colors.up : state.settings.colors.down;
     if (state.theme==='dark'){ ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8; }
     { const g = this.brickGap(bw), bwi = Math.max(1, bw-g), hh = Math.max(1, (yBot-yTop)-g);
@@ -2502,7 +2507,7 @@ const Render = {
     const w = this.w, h = this.h, dpr = this.dpr || 1;
     const style = state.settings.bgStyle || 'honey';
     const sym = (typeof displaySymbol === 'function' ? displaySymbol(state.symbol) : state.symbol) || '';
-    const key = [w, h, dpr, dark?1:0, style, style==='glow' ? sym+state.tf : ''].join('|');
+    const key = [w, h, dpr, dark?1:0, style, style==='custom' ? state.settings.bgColor : '', style==='glow' ? sym+state.tf : ''].join('|');
     if (!this._bg || this._bg.key !== key){
       const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w*dpr)); cv.height = Math.max(1, Math.round(h*dpr));
       const g = cv.getContext('2d'); g.scale(dpr, dpr);
@@ -2523,13 +2528,20 @@ const Render = {
       } else if (style === 'clean'){
         g.fillStyle = dark ? '#0b0f1e' : '#ffffff'; g.fillRect(0,0,w,h);
       } else if (style === 'soft'){
-        dark ? vgrad('#10162e', '#080b18') : vgrad('#ffffff', '#f2f4fa');
+        dark ? vgrad('#1a2250', '#080b18') : vgrad('#f6f8ff', '#d9e2fa');
       } else if (style === 'spotlight'){
-        g.fillStyle = dark ? '#070a18' : '#f7f8fd'; g.fillRect(0,0,w,h);
-        dark ? radial(w*.5, h*.28, Math.max(w,h)*.75, 'rgba(48,64,140,.45)', 'rgba(7,10,24,0)')
-             : radial(w*.5, h*.28, Math.max(w,h)*.75, 'rgba(255,255,255,1)', 'rgba(228,233,250,.9)');
+        g.fillStyle = dark ? '#060916' : '#dde4f7'; g.fillRect(0,0,w,h);
+        dark ? radial(w*.5, h*.32, Math.max(w,h)*.7, 'rgba(58,78,170,.60)', 'rgba(6,9,22,0)')
+             : radial(w*.5, h*.32, Math.max(w,h)*.7, 'rgba(255,255,255,1)', 'rgba(221,228,247,0)');
       } else if (style === 'carbon'){
-        dark ? vgrad('#14161a', '#0b0c0f') : vgrad('#fafafa', '#eeeeef');
+        dark ? vgrad('#1d1f25', '#090a0d') : vgrad('#eef0f4', '#d3d7df');
+      } else if (style === 'ocean'){
+        dark ? vgrad('#06303d', '#03101a') : vgrad('#e6f7fb', '#bfe3ee');
+      } else if (style === 'violet'){
+        dark ? vgrad('#2a1458', '#0d0722') : vgrad('#f1ebff', '#d5c7f7');
+      } else if (style === 'custom'){
+        const c = /^#[0-9a-f]{6}$/i.test(state.settings.bgColor||'') ? state.settings.bgColor : '#0b0f1e';
+        vgrad(this.shade(c, .07), this.shade(c, -.09));
       } else { // glow
         dark ? vgrad('#0c1238', '#04061a') : vgrad('#ffffff', '#e6ebfa');
         const glow = (cx, cy, r, c0)=>{ radial(cx, cy, r, c0, 'rgba(0,0,0,0)'); };
@@ -4005,6 +4017,7 @@ function syncUIFromState(){
   document.getElementById('vwapColor').value = state.settings.vwapColor;
   document.getElementById('emaFillOn').checked = !!state.settings.emaFillOn;
   { const g = document.getElementById('gridOn'); if (g) g.checked = !!state.settings.gridOn; }
+  try{ if (window.__updGhost) window.__updGhost(); }catch(e){}
   document.getElementById('emaFillOpacity').value = state.settings.emaFillOpacity;
   document.getElementById('emaSignalOn').checked = state.settings.emaSignalOn !== false;
   document.getElementById('colorEmaBuy').value = state.settings.colors.emaBuy;
@@ -4288,7 +4301,7 @@ const BUILTIN_PRESETS = {
   'Scalping 1s': { tf:'1s',  settings:{ boxMode:'auto', boxDivisor:46, stPeriod:7,  stMult:2 } },
   'Swing 15m':   { tf:'15m', settings:{ boxMode:'auto', boxDivisor:18, stPeriod:10, stMult:3 } }
 };
-const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','emaFillOn','emaFillOpacity','emaSignalOn','lineWidth','lineStyle','vwapAnchor','vwapWidth'];
+const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','emaFillOn','emaFillOpacity','emaSignalOn','lineWidth','lineStyle','vwapAnchor','vwapWidth'];
 const PRESET_KEY = 'ankitV4_presets_v1';
 function loadUserPresets(){ try{ return JSON.parse(localStorage.getItem(PRESET_KEY)||'{}') || {}; }catch(e){ return {}; } }
 function saveUserPresets(o){ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){} }
@@ -4316,6 +4329,15 @@ async function applyPreset(pr){
 function setupEnhancements(){
   const $ = id => document.getElementById(id);
   Alerts.init();
+  { // custom background colour: picking a colour switches the style to 'custom'
+    const gc = $('bgColor'); gc.value = state.settings.bgColor || '#0b0f1e';
+    gc.addEventListener('input', ()=>{ state.settings.bgColor = gc.value; state.settings.bgStyle = 'custom'; $('bgStyle').value = 'custom'; saveLayout(); Render.draw(); });
+    // ghost brick opacity slider
+    const ga = $('ghostAlpha'), gv = $('ghostAlphaVal');
+    window.__updGhost = ()=>{ ga.value = state.settings.ghostAlpha ?? 24; gv.textContent = ga.value + '%'; gc.value = state.settings.bgColor || '#0b0f1e'; };
+    window.__updGhost();
+    ga.addEventListener('input', ()=>{ state.settings.ghostAlpha = parseInt(ga.value, 10); gv.textContent = ga.value + '%'; saveLayout(); Render.draw(); });
+  }
   { const g = $('gridOn'); g.checked = !!state.settings.gridOn; g.onchange = ()=>{ state.settings.gridOn = g.checked; saveLayout(); Render.draw(); }; }
   try{
     if (!localStorage.getItem('ankit_bg_honey_v1')){
