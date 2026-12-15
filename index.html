@@ -346,6 +346,14 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
 /* next-brick distance: one horizontal row, thin text; live price tag: thinner text */
 #brickProg{flex-direction:row !important; gap:7px !important; font-weight:500 !important; padding:2px 6px !important; font-size:9px !important;}
 #priceLabel{font-weight:500 !important; font-size:11px !important; letter-spacing:0;}
+
+.kzBlock{border:1px solid var(--border); border-radius:12px; padding:4px 8px; margin:6px 0; background:var(--panel2);}
+.kzNote{font-size:11px; color:var(--muted); padding:2px 2px 4px; line-height:1.4;}
+.kzBlock input[type=time]{background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:3px 4px; font-size:12px;}
+.kzBlock input[type=text]{background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:4px 8px; font-size:12px;}
+
+.kzSub{font-size:12px; font-weight:800; margin:12px 0 4px; padding-top:8px; border-top:1px solid var(--border); color:var(--text);}
+.rng{display:flex; align-items:center; gap:8px;} .rng input[type=range]{width:105px;} .rng span{min-width:30px; text-align:right; font-size:12px;}
 </style>
 </head>
 <body>
@@ -407,7 +415,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <button class="chip-btn" id="btnVWAP" style="display:none">VWAP</button>
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnZLK">ZLEMA (Kalman)</button>
-        <button class="chip-btn" id="btnSessionBreaks">Session Breaks</button>
+        <button class="chip-btn" id="btnSessionBreaks">Sessions</button>
       </div>
       <div id="drawDropdown" class="dropdown-panel hidden">
         <button class="chip-btn" id="btnHLine">— Horizontal Line</button>
@@ -526,14 +534,40 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">ZLEMA 2 Thickness <input type="number" id="zlk1Width" value="1.6" step="0.1" min="0.5" max="8"></div>
     <div class="row">ZLEMA 2 Style <select id="zlk1Style"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></div>
 
-    <h4>Session Breaks</h4>
+    <h4>Sessions (breaks + Kill Zones)</h4>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Vertical dashed line every N hours, plus any custom daily times you add below. All times are IST (India Standard Time).</div>
+    <div class="row">Vertical Break Lines <input type="checkbox" id="breakLinesOn"></div>
     <div class="row">Enable N-Hour Interval <input type="checkbox" id="sbIntervalEnabled" checked></div>
     <div class="row">Every N Hours <input type="number" id="sbIntervalHours" value="1" min="0.25" step="0.25"></div>
     <div class="row">Line Color <input type="color" id="sbColor" value="#787b86"></div>
     <div class="row">Add Custom Time <input type="time" id="sbCustomTimeInput"><button id="sbAddTime" style="background:var(--accent); border:none; color:#fff; border-radius:4px; padding:3px 8px; font-size:11px; cursor:pointer;">Add</button></div>
     <div id="sbCustomTimesList" style="display:flex; flex-wrap:wrap; gap:5px; padding:4px 0;"></div>
 
+    <div class="kzSub">Kill Zones (colour boxes)</div>
+    <div class="row">Show Kill Zones <input type="checkbox" id="killOn"></div>
+    <div class="row">Fill Opacity <span class="rng"><input type="range" id="kzFill" min="0" max="60" step="1"><span id="kzFillV">11%</span></span></div>
+    <div class="row">Border Width <span class="rng"><input type="range" id="kzBW" min="0" max="4" step="0.5"><span id="kzBWV">1</span></span></div>
+    <div class="row">Border Style <select id="kzBS"><option value="dashed">Dashed</option><option value="solid">Solid</option><option value="dotted">Dotted</option></select></div>
+    <div class="row">Corner Radius <span class="rng"><input type="range" id="kzRad" min="0" max="14" step="1"><span id="kzRadV">0</span></span></div>
+    <div class="row">Show Zone Names <input type="checkbox" id="kzLabel"></div>
+    <div class="row">Running Zone To Right Edge <input type="checkbox" id="kzExtend"></div>
+    <div class="kzNote">Har zone ka colour box us time-window ke high–low par bante hain. Time IST (24h) me hai. End time start se chhota ho to zone raat paar karta hai (jaise 18:30 → 03:30).</div>
+    <div class="kzBlock">
+      <div class="row"><span><input type="checkbox" id="kz0on"> <input type="text" id="kz0name" maxlength="14" style="width:110px"></span> <input type="color" id="kz0c" value="#9575cd"></div>
+      <div class="row">Start – End (IST) <span><input type="time" id="kz0s"> <input type="time" id="kz0e"></span></div>
+    </div>
+    <div class="kzBlock">
+      <div class="row"><span><input type="checkbox" id="kz1on"> <input type="text" id="kz1name" maxlength="14" style="width:110px"></span> <input type="color" id="kz1c" value="#9575cd"></div>
+      <div class="row">Start – End (IST) <span><input type="time" id="kz1s"> <input type="time" id="kz1e"></span></div>
+    </div>
+    <div class="kzBlock">
+      <div class="row"><span><input type="checkbox" id="kz2on"> <input type="text" id="kz2name" maxlength="14" style="width:110px"></span> <input type="color" id="kz2c" value="#9575cd"></div>
+      <div class="row">Start – End (IST) <span><input type="time" id="kz2s"> <input type="time" id="kz2e"></span></div>
+    </div>
+    <div class="kzBlock">
+      <div class="row"><span><input type="checkbox" id="kz3on"> <input type="text" id="kz3name" maxlength="14" style="width:110px"></span> <input type="color" id="kz3c" value="#9575cd"></div>
+      <div class="row">Start – End (IST) <span><input type="time" id="kz3s"> <input type="time" id="kz3e"></span></div>
+    </div>
     <h4>Appearance</h4>
     <div class="row">Dark Mode <input type="checkbox" id="darkModeToggle"></div>
     <div class="row">Price Grid Lines <input type="checkbox" id="gridOn"></div>
@@ -684,6 +718,8 @@ const state = {
     bgColor: '#0b0f1e', // used by the 'custom' background
     ghostAlpha: 24,     // live (ghost) brick opacity, percent
     gridOn: false,    // horizontal price grid lines
+    killOn: true,     // Kill Zones (session boxes) — part of the Sessions indicator
+    kzFill: 11, kzBW: 1, kzBS: 'dashed', kzRad: 0, kzLabel: true, kzExtend: true, breakLinesOn: true,
     emaSignalOn: true,                                 // BUY / SELL markers where EMA 1 crosses EMA 2
     ichiConv: 9, ichiBase: 26, ichiSpanB: 52, ichiDisplacement: 26,
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
@@ -2194,7 +2230,8 @@ const Render = {
     const xToPx = (i) => rightEdge - (rightIndex-i)*renderPxPerBar;
 
     this.drawGrid(ctx, min, max, yToPx);
-    if (state.indicators.sessionBreaks) Overlays.drawSessionBreaks(ctx, startIdx, endIdx, xToPx, this.padTop, this.h-this.padBottom);
+    try{ this.drawKillZones(ctx, series, startIdx, endIdx, xToPx, yToPx, renderPxPerBar); }catch(e){}
+    if (state.indicators.sessionBreaks && state.settings.breakLinesOn !== false) Overlays.drawSessionBreaks(ctx, startIdx, endIdx, xToPx, this.padTop, this.h-this.padBottom);
 
     if (state.chartType==='renko'){
       // Renko bricks are solid/opaque, unlike candlestick bodies which have gaps/wicks —
@@ -2501,6 +2538,62 @@ const Render = {
     return (c[k] = 'rgb('+r+','+g+','+b+')');
   },
   // faint hexagon lattice behind the bricks (dark mode only) — echoes the reference design
+  // Kill Zones: one translucent dashed box per zone-occurrence, spanning the bars/bricks formed inside the
+  // time window (IST) and the window's high-low. A zone that is running right now extends to the right edge.
+  killZoneGroups(series){
+    const zones = (state.settings.kz || []).filter(z=>z && z.on && /^\d\d:\d\d$/.test(z.s) && /^\d\d:\d\d$/.test(z.e));
+    const n = series.length, last = series[n-1];
+    const key = [n, last && last.t, last && (last.c ?? last.close), Math.floor(Date.now()/60000), JSON.stringify(zones)].join('|');
+    if (this._kz && this._kz.key === key) return this._kz.groups;
+    const OFF = 19800000, DAY = 86400000, toMin = hhmm => parseInt(hhmm.slice(0,2),10)*60 + parseInt(hhmm.slice(3),10);
+    const occ = (t, z)=>{ // returns the session-day id if time t is inside zone z, else null
+      const ist = t + OFF, m = Math.floor(ist/60000) % 1440, day = Math.floor(ist/DAY), s0 = toMin(z.s), e0 = toMin(z.e);
+      if (s0 === e0) return null;
+      if (s0 < e0) return (m >= s0 && m < e0) ? day : null;
+      return m >= s0 ? day : (m < e0 ? day-1 : null);
+    };
+    const groups = [], now = Date.now();
+    zones.forEach(z=>{
+      let cur = null;
+      for (let i=0; i<n; i++){
+        const b = series[i], id = occ(b.t, z);
+        if (id == null){ cur = null; continue; }
+        const hi = b.h ?? Math.max(b.o, b.c), lo = b.l ?? Math.min(b.o, b.c);
+        if (!cur || cur.id !== id){ cur = { z, id, i0:i, i1:i, hi, lo }; groups.push(cur); }
+        else { cur.i1 = i; if (hi > cur.hi) cur.hi = hi; if (lo < cur.lo) cur.lo = lo; }
+      }
+    });
+    groups.forEach(g=>{ g.live = (g.i1 === n-1) && occ(now, g.z) === g.id; });
+    this._kz = { key, groups };
+    return groups;
+  },
+  drawKillZones(ctx, series, startIdx, endIdx, xToPx, yToPx, bw){
+    if (!state.indicators.sessionBreaks || !state.settings.killOn || !series.length) return;
+    const groups = this.killZoneGroups(series); if (!groups.length) return;
+    const S = state.settings, plotRight = this.w - this.padRight, half = bw/2;
+    const fillA = Math.max(0, Math.min(1, (S.kzFill ?? 11) / 100)), lw = S.kzBW ?? 1, rad = S.kzRad ?? 0;
+    const dash = S.kzBS === 'solid' ? [] : S.kzBS === 'dotted' ? [1.5, 3] : [5, 4];
+    ctx.save();
+    ctx.font = '600 11px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    for (const g of groups){
+      if (g.i1 < startIdx - 2 || g.i0 > endIdx + 2) continue;
+      const x1 = xToPx(g.i0) - half, x2 = (g.live && S.kzExtend !== false) ? plotRight : xToPx(g.i1) + half;
+      const y1 = yToPx(g.hi), y2 = yToPx(g.lo);
+      const L = Math.max(0, x1), R = Math.min(plotRight, x2); if (R <= L) continue;
+      const top = Math.min(y1, y2), hgt = Math.max(2, Math.abs(y2 - y1));
+      const c = g.z.c || '#9575cd', r = Math.min(rad, (R-L)/2, hgt/2);
+      ctx.beginPath();
+      if (r > 0.5) this.rrPath(ctx, L+0.5, top+0.5, R-L-1, hgt-1, r); else ctx.rect(L+0.5, top+0.5, R-L-1, hgt-1);
+      if (fillA > 0){ ctx.globalAlpha = fillA; ctx.fillStyle = c; ctx.fill(); }
+      if (lw > 0){ ctx.globalAlpha = 0.9; ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]); }
+      if (S.kzLabel !== false){
+        ctx.globalAlpha = 1; ctx.fillStyle = c;
+        const ly = top - 5 < this.padTop + 10 ? top + 13 : top - 5;
+        ctx.fillText(g.z.name || 'Zone', L + 4, ly);
+      }
+    }
+    ctx.restore();
+  },
   // Chart backdrop. Style is chosen in Settings > Appearance > Chart Background.
   // Painted once into an offscreen canvas and re-used until size / theme / style / symbol / timeframe changes.
   drawBackground(ctx, dark){
@@ -4017,7 +4110,7 @@ function syncUIFromState(){
   document.getElementById('vwapColor').value = state.settings.vwapColor;
   document.getElementById('emaFillOn').checked = !!state.settings.emaFillOn;
   { const g = document.getElementById('gridOn'); if (g) g.checked = !!state.settings.gridOn; }
-  try{ if (window.__updGhost) window.__updGhost(); }catch(e){}
+  try{ if (window.__updGhost) window.__updGhost(); if (window.__updKz) window.__updKz(); }catch(e){}
   document.getElementById('emaFillOpacity').value = state.settings.emaFillOpacity;
   document.getElementById('emaSignalOn').checked = state.settings.emaSignalOn !== false;
   document.getElementById('colorEmaBuy').value = state.settings.colors.emaBuy;
@@ -4297,11 +4390,17 @@ const Alerts = {
   }
 };
 
+const KZ_DEFAULT = [
+  { on:true,  name:'Tokyo',    s:'05:30', e:'14:30', c:'#9575cd' },
+  { on:true,  name:'London',   s:'12:30', e:'21:30', c:'#26c6da' },
+  { on:true,  name:'New York', s:'18:30', e:'03:30', c:'#ffa726' },
+  { on:false, name:'Zone 4',   s:'02:00', e:'05:00', c:'#ef5350' }
+];
 const BUILTIN_PRESETS = {
   'Scalping 1s': { tf:'1s',  settings:{ boxMode:'auto', boxDivisor:46, stPeriod:7,  stMult:2 } },
   'Swing 15m':   { tf:'15m', settings:{ boxMode:'auto', boxDivisor:18, stPeriod:10, stMult:3 } }
 };
-const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','emaFillOn','emaFillOpacity','emaSignalOn','lineWidth','lineStyle','vwapAnchor','vwapWidth'];
+const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','lineWidth','lineStyle','vwapAnchor','vwapWidth'];
 const PRESET_KEY = 'ankitV4_presets_v1';
 function loadUserPresets(){ try{ return JSON.parse(localStorage.getItem(PRESET_KEY)||'{}') || {}; }catch(e){ return {}; } }
 function saveUserPresets(o){ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){} }
@@ -4309,12 +4408,14 @@ function capturePreset(){
   const S = state.settings, o = {};
   PRESET_KEYS.forEach(k=>{ if (S[k] !== undefined) o[k] = S[k]; });
   const I = state.indicators;
-  return { tf: state.tf, settings:o, colors:{ ...S.colors }, ema: I.ema.map(e=>({ ...e })),
+  return { tf: state.tf, settings:o, kz: (S.kz||[]).map(z=>({ ...z })), killOn: S.killOn !== false, colors:{ ...S.colors }, ema: I.ema.map(e=>({ ...e })),
            ind:{ supertrend:!!I.supertrend, emaOn:!!I.emaOn, zlkOn:!!I.zlkOn, sessionBreaks:!!I.sessionBreaks, vwap:!!I.vwap } };
 }
 async function applyPreset(pr){
   Object.assign(state.settings, pr.settings || {});
   if (pr.colors) Object.assign(state.settings.colors, pr.colors);
+  if (pr.kz) state.settings.kz = pr.kz.map(z=>({ ...z }));
+  if (pr.killOn !== undefined) state.settings.killOn = pr.killOn;
   if (pr.ema) state.indicators.ema = pr.ema.map(e=>({ ...e }));
   if (pr.ind) Object.assign(state.indicators, pr.ind);
   state.lastAtrSymbol = null;
@@ -4329,6 +4430,39 @@ async function applyPreset(pr){
 function setupEnhancements(){
   const $ = id => document.getElementById(id);
   Alerts.init();
+  { // Kill Zones settings
+    if (!Array.isArray(state.settings.kz) || state.settings.kz.length < 4) state.settings.kz = KZ_DEFAULT.map(z=>({ ...z }));
+    const kzSync = ()=>{
+      $('killOn').checked = state.settings.killOn !== false;
+      state.settings.kz.forEach((z,i)=>{ $('kz'+i+'on').checked = !!z.on; $('kz'+i+'name').value = z.name; $('kz'+i+'s').value = z.s; $('kz'+i+'e').value = z.e; $('kz'+i+'c').value = z.c; });
+    };
+    const kzStyleSync = ()=>{
+      const S = state.settings;
+      $('breakLinesOn').checked = S.breakLinesOn !== false; $('kzLabel').checked = S.kzLabel !== false; $('kzExtend').checked = S.kzExtend !== false;
+      $('kzFill').value = S.kzFill ?? 11; $('kzFillV').textContent = $('kzFill').value + '%';
+      $('kzBW').value = S.kzBW ?? 1; $('kzBWV').textContent = $('kzBW').value;
+      $('kzRad').value = S.kzRad ?? 0; $('kzRadV').textContent = $('kzRad').value;
+      $('kzBS').value = S.kzBS || 'dashed';
+    };
+    window.__updKz = ()=>{ kzSync(); kzStyleSync(); }; kzSync(); kzStyleSync();
+    const kzPush = ()=>{ saveLayout(); Render.draw(); };
+    $('breakLinesOn').addEventListener('change', e=>{ state.settings.breakLinesOn = e.target.checked; kzPush(); });
+    $('kzLabel').addEventListener('change', e=>{ state.settings.kzLabel = e.target.checked; kzPush(); });
+    $('kzExtend').addEventListener('change', e=>{ state.settings.kzExtend = e.target.checked; kzPush(); });
+    $('kzBS').addEventListener('change', e=>{ state.settings.kzBS = e.target.value; kzPush(); });
+    [['kzFill','kzFillV','kzFill','%'],['kzBW','kzBWV','kzBW',''],['kzRad','kzRadV','kzRad','']].forEach(([id,vid,key,suf])=>{
+      $(id).addEventListener('input', e=>{ state.settings[key] = parseFloat(e.target.value); $(vid).textContent = e.target.value + suf; kzPush(); });
+    });
+    const kzSave = ()=>{ saveLayout(); Render.draw(); };
+    $('killOn').addEventListener('change', e=>{ state.settings.killOn = e.target.checked; kzSave(); });
+    state.settings.kz.forEach((z,i)=>{
+      $('kz'+i+'on').addEventListener('change', e=>{ z.on = e.target.checked; kzSave(); });
+      $('kz'+i+'name').addEventListener('input', e=>{ z.name = e.target.value; kzSave(); });
+      $('kz'+i+'s').addEventListener('input', e=>{ if (e.target.value){ z.s = e.target.value; kzSave(); } });
+      $('kz'+i+'e').addEventListener('input', e=>{ if (e.target.value){ z.e = e.target.value; kzSave(); } });
+      $('kz'+i+'c').addEventListener('input', e=>{ z.c = e.target.value; kzSave(); });
+    });
+  }
   { // custom background colour: picking a colour switches the style to 'custom'
     const gc = $('bgColor'); gc.value = state.settings.bgColor || '#0b0f1e';
     gc.addEventListener('input', ()=>{ state.settings.bgColor = gc.value; state.settings.bgStyle = 'custom'; $('bgStyle').value = 'custom'; saveLayout(); Render.draw(); });
