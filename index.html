@@ -8,10 +8,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ankit V4">
+<meta name="apple-mobile-web-app-title" content="Renko Terminal">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Ankit V4 Terminal</title>
+<title>Renko Terminal</title>
+<link rel="preconnect" href="https://fapi.binance.com" crossorigin>
+<link rel="preconnect" href="https://fstream.binance.com" crossorigin>
+<link rel="dns-prefetch" href="https://fstream.binance.com">
 <style>
 :root{
   --bg:#ffffff; --panel:#f8f9fb; --panel2:#f1f3f6; --border:#e0e3eb;
@@ -85,6 +88,7 @@ html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
 /* ===== MAIN AREA ===== */
 #main{flex:1; position:relative; overflow:hidden; display:flex;}
 #chartWrap{flex:1; position:relative; min-width:0;}
+#latBadge{position:absolute; left:8px; bottom:34px; z-index:6; padding:2px 7px; border-radius:10px; font:600 10px/1.5 ui-monospace,Menlo,monospace; color:#8fa0c0; background:rgba(10,14,30,.55); pointer-events:none; letter-spacing:.2px;}
 canvas{display:block; touch-action:none;}
 #priceLabel{position:absolute; right:0; background:var(--accent); color:#fff; font-size:12px;
   padding:3px 7px; border-radius:3px 0 0 3px; pointer-events:none; font-weight:700; z-index:6;}
@@ -396,6 +400,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
       <canvas id="chartCanvas"></canvas>
       <div id="priceLabel" style="display:none;"></div>
       <div id="brickProg"></div>
+      <div id="latBadge" title="Feed latency">⚡ — ms</div>
       <button id="btnLive" title="Jump to latest brick">⏭ Live</button>
       <div id="zoomBox"><button id="zoomIn" title="Zoom in">+</button><button id="zoomOut" title="Zoom out">−</button></div>
       <div id="crosshairInfo" style="display:none;"></div>
@@ -412,7 +417,6 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
       </div>
       <div id="indicatorDropdown" class="dropdown-panel hidden">
         <button class="chip-btn active" id="btnST">Supertrend</button>
-        <button class="chip-btn" id="btnVWAP" style="display:none">VWAP</button>
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnZLK">ZLEMA (Kalman)</button>
         <button class="chip-btn" id="btnSessionBreaks">Sessions</button>
@@ -480,14 +484,6 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
       <select id="stLineStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
     </div>
 
-    <div id="vwapSettingsHidden" style="display:none">
-    <h4>VWAP</h4>
-    <div class="row">Anchor <select id="vwapAnchor"><option value="day">Daily (resets 00:00 UTC)</option><option value="week">Weekly (Mon 00:00 UTC)</option><option value="month">Monthly (1st, 00:00 UTC)</option></select></div>
-    <div class="row">Line Thickness <input type="number" id="vwapWidth" value="2" step="0.2" min="0.5" max="6"></div>
-    <div class="row">Color <input type="color" id="vwapColor" value="#7e57c2"></div>
-    <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Volume-weighted average price from the time candles (typical price = (H+L+C)/3), restarted at each anchor and shown on the bricks. Turn it on from the 📊 Indicators menu. The line breaks at each reset.</div>
-
-    </div>
 
     <h4>EMA (trend)</h4>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Up to 4 EMA lines — untick "On" to hide a line without losing its period/color.</div>
@@ -520,7 +516,8 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Sell Signal Color <input type="color" id="colorEmaSell" value="#f23645"></div>
     <div class="row">EMA Buy Symbol <select id="emaBuySym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option><option value="cross">✕ Cross</option><option value="none">None (hide)</option></select></div>
     <div class="row">EMA Sell Symbol <select id="emaSellSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option><option value="cross">✕ Cross</option><option value="none">None (hide)</option></select></div>
-    <div class="row">Signal size (EMA + Supertrend) <input type="number" id="sigSize" value="1.5" min="0.5" max="4" step="0.1"></div>
+    <div class="row">EMA signal size <input type="number" id="sigSize" value="1.5" min="0.5" max="4" step="0.1"></div>
+    <div class="row">Supertrend signal size <input type="number" id="stSigSize" value="1.1" min="0.5" max="4" step="0.1"></div>
     <div class="row">Signal animation (EMA + Supertrend) <input type="checkbox" id="sigAnim" checked></div>
     <div class="row">Keep bouncing the latest signal <input type="checkbox" id="sigPulse" checked></div>
 
@@ -596,10 +593,20 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
 
 </div>
 <script>
+/* One-time storage migration: copies layout / alerts / presets / favourites saved under the old app name
+   to the new Renko Terminal keys so nothing is lost. Safe to delete after the first launch. */
+(function(){
+  try{
+    const map = { 'ankitV4_layout_v1':'rt_layout_v1', 'ankitV4_alerts_v1':'rt_alerts_v1', 'ankitV4_presets_v1':'rt_presets_v1', 'ankit_fav_syms_v1':'rt_fav_syms_v1' };
+    for (const o in map){ const v = localStorage.getItem(o); if (v != null && localStorage.getItem(map[o]) == null) localStorage.setItem(map[o], v); localStorage.removeItem(o); }
+    localStorage.removeItem('ankit_fut_perps_v1');
+  }catch(e){}
+})();
+
 /* =========================================================================
-   ANKIT V4 TERMINAL
+   RENKO TERMINAL
    Single-file trading chart engine — Binance WS/REST, Candlestick + Renko,
-   EMA engine, and the custom "Ankit V4" merged indicator ported from Pine v6:
+   EMA engine, and the custom "Renko Terminal" merged indicator ported from Pine v6:
      - Kalman filter + ZLEMA slow line
      - SuperIchi (ATR trailing channel Tenkan/Kijun) cloud + signals
      - Ichimoku Kumo (classic)
@@ -641,8 +648,6 @@ const CFG = {
     '1h':3600000,'90m':5400000,'2h':7200000,'3h':10800000,'4h':14400000,'6h':21600000,
     '1d':86400000
   },
-  spotRestBase: 'https://api.binance.com',
-  spotWsBase: 'wss://stream.binance.com:443/ws/',
   futuresRestBase: 'https://fapi.binance.com',
   // Binance split futures WS streams into routed paths (/public, /market, /private) in
   // 2026 and fully decommissioned the old unrouted wss://fstream.../ws/ URL — kline data
@@ -657,9 +662,9 @@ function displaySymbol(sym){
 }
 
 function marketFor(displaySymbol){ return 'futures'; } // futures-only build
-function restBaseFor(displaySymbol){ return marketFor(displaySymbol)==='futures' ? CFG.futuresRestBase : CFG.spotRestBase; }
-function wsBaseFor(displaySymbol){ return marketFor(displaySymbol)==='futures' ? CFG.futuresWsBase : CFG.spotWsBase; }
-function klinesPathFor(displaySymbol){ return marketFor(displaySymbol)==='futures' ? '/fapi/v1/klines' : '/api/v3/klines'; }
+function restBaseFor(displaySymbol){ return CFG.futuresRestBase; }
+function wsBaseFor(displaySymbol){ return CFG.futuresWsBase; }
+function klinesPathFor(displaySymbol){ return '/fapi/v1/klines'; }
 
 const RIGHT_GAP_BARS = 5; // empty bar-slots kept between the newest brick and the price scale
 const state = {
@@ -703,13 +708,11 @@ const state = {
     reversalZones: false,
     breakoutStats: false,
     supertrend: true,
-    vwap: false,
     sessionBreaks: false
   },
   settings: {
     offsets: {}, ratios: {}, adjModes: {},                                       // per-symbol price offset (broker price − Binance price), e.g. {'XAUUSDT.P': 2.35}
     renkoMode: 'pct', renkoSize: 0.1,                 // EFFECTIVE Renko CHART box (set from boxMode below — don't edit directly)
-    fpOn: false, fpRows: 5,                           // Renko Footprint: on/off, price rows inside each brick
     boxMode: 'auto', boxFixed: 1, boxPct: 0.1,        // Renko brick sizing: 'fixed' points | 'auto' (ATR ÷ divisor) | 'pct' of price
     rlMode: 'pct', rlSize: 0.1,                        // Renko LINE overlay (RenkoEngine) box size — independent of the chart above
     boxAtrMetal: 5, boxHoursMetal: 22, boxAtrCrypto: 7, boxHoursCrypto: 23, // auto box-sizing: Renko brick = ATR(period) on an N-hour timeframe / divisor
@@ -724,12 +727,11 @@ const state = {
     killOn: true,     // Kill Zones (session boxes) — part of the Sessions indicator
     kzFill: 11, kzBW: 1, kzBS: 'dashed', kzRad: 0, kzLabel: true, kzExtend: true, breakLinesOn: true,
     emaSignalOn: true,                                 // BUY / SELL markers where EMA 1 crosses EMA 2
-    sigAnim: true, sigPulse: true, sigSize: 1.5,                     // signal marker animation / live-signal pulse
+    sigAnim: true, sigPulse: true, sigSize: 1.5, stSigSize: 1.1,                     // signal marker animation / live-signal pulse
     ichiConv: 9, ichiBase: 26, ichiSpanB: 52, ichiDisplacement: 26,
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
     rzLevelExtend: 10,                                 // levelExtend — how many bars the core/outer boxes extend right
     stPeriod: 10, stMult: 3.0, stSource: 'close',       // classic Supertrend defaults
-    vwapAnchor: 'day', vwapWidth: 2, vwapColor: '#7e57c2', // VWAP indicator
     boLookback: 20, boSample: 200,
     colors: { up: '#34d3b3', down: '#d6246e', stUp: '#34d3b3', stDown: '#7461ee', renkoLine: '#2962ff', renkoLineDown: '#ff9800', emaFillUp: '#089981', emaFillDown: '#f23645', emaBuy: '#089981', emaSell: '#f23645', drawLine: '#f5a623', sessionBreak: '#787b86' }, // user-customizable chart colors
     sbIntervalHours: 1, // session-break vertical line every N hours (only used when sbIntervalEnabled is true)
@@ -809,28 +811,28 @@ async function fetchHistorical(displaySymbol, targetTf, onProgress){
   // have that much retained history, it just stops sooner.
   const PAGES = CFG.tfMs[baseIv] < 60000 ? 12 : 4;
 
+  // All pages are requested at the same time (endTime is computed from the interval length instead of
+  // waiting for the previous page), so deep history loads in ~1 round-trip instead of PAGES round-trips.
   const fetchPages = async (interval, onProgress) => {
-    let all = [];
-    let endTime = null;
-    for (let p=0; p<PAGES; p++){
+    const ivMs = CFG.tfMs[interval] || 60000, ref = Date.now(), A = symAdj(displaySymbol);
+    const getPage = async (n) => {
       let url = `${restBase}${klinesPath}?symbol=${symbol}&interval=${interval}&limit=${CFG.restLimitCap}`;
-      if (endTime) url += `&endTime=${endTime}`;
+      if (n > 0) url += `&endTime=${ref - n*CFG.restLimitCap*ivMs}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error('REST ' + res.status);
       const raw = await res.json();
-      if (!raw.length) break;
-      const A = symAdj(displaySymbol);
-      const page = raw.map(k => ({ t: k[0], o: A(+k[1]), h: A(+k[2]), l: A(+k[3]), c: A(+k[4]), v: +k[5], closed: true }));
-      all = page.concat(all);
-      // Each page prepends OLDER candles in front of what's already loaded (page 0 is always
-      // the most recent window). Report progress after every page so the caller can render
-      // what it has so far instead of blocking on all PAGES round-trips — meaningful for the
-      // 90-page sub-minute case, a no-op cost for the 4-page normal-timeframe case.
-      if (onProgress) onProgress(all.slice());
-      endTime = page[0].t - 1; // next page ends just before this page's earliest candle
-      if (raw.length < CFG.restLimitCap) break; // hit the start of available history
-    }
-    return all;
+      return raw.map(k => ({ t: k[0], o: A(+k[1]), h: A(+k[2]), l: A(+k[3]), c: A(+k[4]), v: +k[5], closed: true }));
+    };
+    const jobs = Array.from({ length: PAGES }, (_, n) => getPage(n));
+    jobs.forEach(j => j.catch(()=>{}));
+    const first = await jobs[0];              // newest page: paint the chart as soon as it lands
+    if (!first.length) return [];
+    if (onProgress) onProgress(first.slice());
+    const rest = await Promise.all(jobs.slice(1).map(j => j.catch(() => [])));
+    const map = new Map();
+    for (const page of rest) for (const c of page) map.set(c.t, c);
+    for (const c of first) map.set(c.t, c);
+    return Array.from(map.values()).sort((a, b) => a.t - b.t);
   };
 
   const fetchWithFallback = async (onProgress) => {
@@ -954,12 +956,59 @@ function dropWS(w){
   w.onopen = w.onclose = w.onerror = w.onmessage = null;
   try{ w.close(); }catch(e){}
 }
-function flashLeds(){
-  ['ledDot','ledDotFs'].forEach(id=>{
-    const el = document.getElementById(id);
-    if (el){ el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); }
-  });
-}
+/* ---- Feed latency badge: Binance event time -> your screen, in ms ----
+   Uses a tiny @bookTicker probe socket (/public route) — Binance's fastest stream. Your clock is corrected
+   against Binance server time (lowest-RTT sample of a few /fapi/v1/time calls), so the number is real
+   one-way delay, not a guess. Shows the median of the last 40 samples. Falls back to aggTrade timestamps
+   if the probe is silent. */
+const Lat = {
+  off: 0, ring: [], probe: null, retry: 0, lastProbeMsg: 0, lastSample: 0, lastShow: 0,
+  async sync(){
+    let best = null;
+    for (let i=0;i<4;i++){
+      try{
+        const t0 = Date.now(), r = await fetch(CFG.futuresRestBase + '/fapi/v1/time', {cache:'no-store'}), t1 = Date.now();
+        const j = await r.json(), rtt = t1 - t0;
+        if (!best || rtt < best.rtt) best = { rtt, off: j.serverTime - (t0 + t1)/2 };
+      }catch(e){}
+    }
+    if (best) this.off = best.off;
+  },
+  add(E){
+    const ms = Date.now() + this.off - E;
+    if (!isFinite(ms)) return;
+    this.ring.push(Math.max(0, ms)); if (this.ring.length > 40) this.ring.shift();
+    const now = performance.now(); this.lastSample = now;
+    if (now - this.lastShow > 400){ this.lastShow = now; this.show(); }
+  },
+  noteTrade(E){ if (performance.now() - this.lastProbeMsg > 4000) this.add(E); }, // fallback when the probe is silent
+  show(){
+    const el = document.getElementById('latBadge'); if (!el) return;
+    if (!this.ring.length || performance.now() - this.lastSample > 6000){ el.textContent = '⚡ — ms'; el.style.color = '#8fa0c0'; return; }
+    const a = this.ring.slice().sort((x,y)=>x-y), med = a[a.length>>1];
+    el.textContent = '⚡ ' + Math.round(med) + ' ms';
+    el.style.color = med < 80 ? '#34d3b3' : med < 200 ? '#f5a623' : '#f23645';
+    el.title = 'Feed latency (Binance event time → your screen)\nmedian ' + Math.round(med) + ' ms · best ' + Math.round(a[0]) + ' · worst ' + Math.round(a[a.length-1]) + ' (last ' + a.length + ' samples)';
+  },
+  close(){
+    if (this.retry){ clearTimeout(this.retry); this.retry = 0; }
+    if (this.probe){ const w = this.probe; this.probe = null; w.onclose = w.onmessage = w.onerror = null; try{ w.close(); }catch(e){} }
+  },
+  connect(){
+    this.close(); this.ring = [];
+    const url = CFG.futuresWsBase.replace('/market/', '/public/') + apiSymbol(state.symbol).toLowerCase() + '@bookTicker';
+    let ws; try{ ws = new WebSocket(url); }catch(e){ return; }
+    this.probe = ws;
+    ws.onmessage = (m)=>{
+      if (this.probe !== ws) return;
+      const n = performance.now(); if (n - this.lastProbeMsg < 100) return; // ~10 samples/sec is plenty
+      this.lastProbeMsg = n;
+      const x = /"E":(\d+)/.exec(m.data); if (x) this.add(+x[1]);
+    };
+    ws.onclose = ()=>{ if (this.probe === ws){ this.probe = null; this.retry = setTimeout(()=>this.connect(), 2000); } };
+  }
+};
+Lat.sync(); setInterval(()=>Lat.sync(), 60000); setInterval(()=>Lat.show(), 1000);
 function noteData(){
   const now = Date.now();
   lastDataAt = now;
@@ -1038,7 +1087,7 @@ function stopPollFallback(){
    and the chart is redrawn on the very next animation frame. Heavy indicator recompute only
    runs when a brick actually forms/changes; otherwise a tick only repaints.
    --------------------------------------------------------------------- */
-let fastDrawQueued = false, lastFastDraw = 0, indDirty = false;
+let fastDrawQueued = false, indDirty = false;
 function onTick(price, t, qty, isBuy){
   if (!isFinite(price)) return;
   noteData();
@@ -1055,16 +1104,11 @@ function onTick(price, t, qty, isBuy){
   if (!fastDrawQueued){ fastDrawQueued = true; requestAnimationFrame(fastDraw); }
 }
 function fastDraw(){
-  const now = performance.now();
-  if (now - lastFastDraw < 30){ // cap repaint at ~30fps, keeps the tab smooth on busy symbols
-    setTimeout(()=> requestAnimationFrame(fastDraw), 30 - (now - lastFastDraw));
-    return;
-  }
-  fastDrawQueued = false;
-  lastFastDraw = now;
+  fastDrawQueued = false; // already inside a requestAnimationFrame: paint right now (no second rAF hop, no fps cap)
   try{
     if (indDirty){ indDirty = false; Indicators.recompute(); }
-    Render.draw();
+    if (Render._rafId){ cancelAnimationFrame(Render._rafId); Render._rafId = 0; }
+    Render.drawNow();
   } catch(e){ console.error('fast draw failed', e); }
 }
 
@@ -1078,7 +1122,7 @@ function closeTickWS(){
 function connectTickWS(){
   closeTickWS();
   const sym = apiSymbol(state.symbol).toLowerCase();
-  const tradeType = marketFor(state.symbol)==='futures' ? 'aggTrade' : 'trade';
+  const tradeType = 'aggTrade';
   const url = wsBaseFor(state.symbol) + `${sym}@${tradeType}`;
   let ws;
   try { ws = new WebSocket(url); } catch(e){ return; }
@@ -1092,11 +1136,13 @@ function connectTickWS(){
   ws.onmessage = (msg) => {
     if (state.tickWs !== ws) return;
     let d; try { d = JSON.parse(msg.data); } catch(e){ return; }
+    Lat.noteTrade(d.E);
     onTick(symAdj()(+d.p), d.T || d.E, +d.q, !d.m);
   };
 }
 
 function connectWS(){
+  try{ Lat.connect(); }catch(e){}
   // Seconds timeframes (spot AND futures): true tick-by-tick — every trade updates the
   // forming 1s bar instantly, instead of waiting for Binance's once-per-second kline push.
   state.tickRenko = false;
@@ -1179,7 +1225,7 @@ function connectAggTradeWS(){
   dropWS(state.ws); state.ws = null;
   if (reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer=null; }
   const sym = apiSymbol(state.symbol).toLowerCase();
-  const tradeType = marketFor(state.symbol)==='futures' ? 'aggTrade' : 'trade';
+  const tradeType = 'aggTrade';
   const stream = `${sym}@${tradeType}`;
   const url = wsBaseFor(state.symbol) + stream;
   if (!pollTimer) setStatus(false, 'connecting…');
@@ -1219,11 +1265,12 @@ function connectAggTradeWS(){
     try { data = JSON.parse(msg.data); } catch(e){ return; }
     const price = symAdj()(+data.p), qty = +data.q, t = data.T || data.E;
     if (!isFinite(price) || !t) return;
+    Lat.noteTrade(data.E);
     onTick(price, t, qty, !data.m); // zero-latency Renko/price update, independent of 1s bar building below
     const bucketStart = Math.floor(t / bucketMs) * bucketMs;
     const arr = state.baseCandles;
     const last = arr[arr.length-1];
-    if (last && last.t === bucketStart && (last.synthetic || marketFor(state.symbol)==='spot')){
+    if (last && last.t === bucketStart && last.synthetic){
       last.h = Math.max(last.h, price);
       last.l = Math.min(last.l, price);
       last.c = price;
@@ -1515,7 +1562,7 @@ function emaSeries(values, period){
   return out;
 }
 // Zero-Lag EMA: EMA of (value + (value - value[lag])), lag = (period-1)/2 — same formula as the
-// ZLEMA part of the Ankit V4 port below. Reacts faster than a plain EMA but overshoots more.
+// ZLEMA part of the Renko Terminal port below. Reacts faster than a plain EMA but overshoots more.
 function zlemaSeries(values, period){
   const lag = Math.round((period-1)/2);
   const shifted = values.map((v,i)=>{
@@ -1525,7 +1572,7 @@ function zlemaSeries(values, period){
   });
   return emaSeries(shifted, period);
 }
-// Kalman filter (same recursion as the Ankit V4 / Pine port): smooths price with an adaptive gain that
+// Kalman filter (same recursion as the Renko Terminal / Pine port): smooths price with an adaptive gain that
 // follows real moves quickly and ignores noise. Seeded with the first price (Pine seeds with 0, which is
 // harmless on TradingView's long history but would drag a short chart's lines up from zero).
 function kalmanSeries(src, hi, lo){
@@ -1562,7 +1609,6 @@ const Indicators = {
   ichimoku: { conv:[], base:[], spanA:[], spanB:[] },
   supertrend: { line:[], dir:[] },
   supertrendRenko: { line:[], dir:[] },
-  vwapRenko: { val:[], key:[] },
   reversalZones: { events:[], status:'idle', lastType:null, lastPrice:null, lastBar:null },
   breakout: { table:[], highPct:0, lowPct:0 },
   atr: [],
@@ -1585,7 +1631,6 @@ const Indicators = {
       this.computeSupertrend(c);
       this.computeSupertrendOnRenkoBricks(state.classicRenkoBricks);
     }
-    if (ind.vwap) this.computeVwap(c, state.classicRenkoBricks);
     if (ind.reversalZones) this.computeReversalZones(c);
     if (ind.breakoutStats) this.computeBreakoutStats(c);
     if (ind.sessionBreaks) this.computeSessionBreaks(state.classicRenkoBricks);
@@ -1677,7 +1722,7 @@ const Indicators = {
     });
   },
 
-  // ---- Kalman filter + ZLEMA slow line (exact port from Ankit V4 Pine v6) ----
+  // ---- Kalman filter + ZLEMA slow line (exact port from Renko Terminal Pine v6) ----
   computeKalmanZlema(c){
     const src = c.map(b => srcValue(b, state.settings.zlSource));
     const n = c.length;
@@ -1765,29 +1810,6 @@ const Indicators = {
     if (!bricks.length){ this.supertrendRenko = { line:[], dir:[] }; return; }
     const synth = bricks.map(b => ({ h: Math.max(b.o,b.c), l: Math.min(b.o,b.c), c: b.c }));
     this.supertrendRenko = this.supertrendCore(synth, state.settings.stPeriod, state.settings.stMult, state.settings.stSource);
-  },
-
-  // VWAP on the time candles (typical price x volume), restarted at every anchor (UTC day / Monday / month),
-  // then read at each brick's timestamp. Falls back to an equal-weight average if a candle carries no volume.
-  computeVwap(c, bricks){
-    const anchor = state.settings.vwapAnchor;
-    const keyOf = t => {
-      if (anchor === 'week') return Math.floor((t/86400000 + 3)/7);           // weeks start Monday 00:00 UTC
-      if (anchor === 'month'){ const d = new Date(t); return d.getUTCFullYear()*12 + d.getUTCMonth(); }
-      return Math.floor(t/86400000);                                           // UTC day
-    };
-    const n = c.length, val = new Array(n), key = new Array(n);
-    let pv = 0, vv = 0, tpSum = 0, cnt = 0, lastKey = null;
-    for (let i=0;i<n;i++){
-      const k = keyOf(c[i].t);
-      if (k !== lastKey){ pv = 0; vv = 0; tpSum = 0; cnt = 0; lastKey = k; }
-      const tp = (c[i].h + c[i].l + c[i].c)/3, v = +c[i].v || 0;
-      pv += tp*v; vv += v; tpSum += tp; cnt++;
-      val[i] = vv > 0 ? pv/vv : tpSum/cnt; key[i] = k;
-    }
-    const outV = new Array(bricks.length), outK = new Array(bricks.length);
-    for (let i=0;i<bricks.length;i++){ const j = nearestCandleIndex(bricks[i].t); outV[i] = val[j]; outK[i] = key[j]; }
-    this.vwapRenko = { val: outV, key: outK };
   },
 
   // ---- Reversal Entry Zones engine — exact port of the confirmed-pivot algorithm.
@@ -2536,28 +2558,12 @@ const Render = {
       else c = price;
     }
     if (Math.abs(c - o) < box*0.001) return null;
-    if (state.settings.fpOn) c = o + (c >= o ? 1 : -1) * box; // footprint view: show the whole forming box
     return { o, c, dir: c >= o ? 1 : -1 };
   },
   drawGhostBrick(ctx, g, idx, xToPx, yToPx, renderPxPerBar){
     const bw = renderPxPerBar;
     const x = xToPx(idx);
     const yTop = yToPx(Math.max(g.o,g.c)), yBot = yToPx(Math.min(g.o,g.c));
-    if (state.settings.fpOn){
-      // footprint view: the forming brick is a dashed hollow box with the volume traded so far inside it
-      const col = g.dir>0 ? state.settings.colors.up : state.settings.colors.down;
-      ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([4,3]);
-      { const hh = Math.max(2, yBot-yTop-1); this.rrPath(ctx, x-bw/2+0.5, yTop+0.5, bw-1, hh, this.brickRadius(bw,hh)); ctx.stroke(); } ctx.restore();
-      const p = ClassicRenko.pend;
-      if (p){
-        let sell = 0, buy = 0;
-        for (const k in p.m){ sell += p.m[k][0]; buy += p.m[k][1]; }
-        ctx.save(); ctx.globalAlpha = 0.85;
-        this.drawFpText(ctx, x, bw, yTop, yBot, sell, buy);
-        ctx.restore();
-      }
-      return;
-    }
     ctx.save();
     ctx.globalAlpha = Math.min(1, Math.max(0.05, (state.settings.ghostAlpha ?? 24) / 100)); // faded colour for the live (ghost) brick
     ctx.fillStyle = g.dir>0 ? state.settings.colors.up : state.settings.colors.down;
@@ -2567,36 +2573,6 @@ const Render = {
     ctx.restore();
   },
 
-  // Footprint text for one brick: BUY volume (green) on top, SELL volume (red) below, centred in the brick.
-  // No cell colours — the brick itself is just an outline. Font shrinks to fit, so it shows at modest zoom.
-  drawFpText(ctx, x, bw, top, bot, sell, buy){
-    const col = state.settings.colors;
-    const fmt = v => v<=0 ? '0' : v>=1000 ? (v/1000).toFixed(1)+'k' : v>=100 ? String(Math.round(v)) : v>=10 ? v.toFixed(1) : v>=1 ? v.toFixed(2) : v.toFixed(3);
-    const sb = fmt(buy), ss = fmt(sell);
-    const len = Math.max(sb.length, ss.length);
-    const h = Math.abs(bot - top);
-    const fs = Math.min(13, h/2.5, (bw-4)/(len*0.6));
-    if (!(fs >= 6.5)) return;
-    const mid = (top + bot)/2;
-    ctx.save();
-    ctx.font = 'bold '+fs.toFixed(1)+'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = col.up;   ctx.fillText(sb, x, mid - fs*0.62);
-    ctx.fillStyle = col.down; ctx.fillText(ss, x, mid + fs*0.62);
-    ctx.restore();
-  },
-  drawFootprintBrick(ctx, b, x, bw, yToPx, maxV){
-    const col = state.settings.colors, fp = b.fp;
-    const left = x - bw/2;
-    const top = yToPx(Math.max(b.o,b.c)), bot = yToPx(Math.min(b.o,b.c));
-    ctx.save();
-    ctx.strokeStyle = b.dir>=0 ? col.up : col.down; ctx.lineWidth = 1.5; ctx.setLineDash([]);
-    { const hh = Math.max(2, bot-top-1); this.rrPath(ctx, left+0.5, top+0.5, bw-1, hh, this.brickRadius(bw,hh)); ctx.stroke(); }
-    ctx.restore();
-    if (!fp) return;
-    let sell = 0, buy = 0;
-    for (const k in fp.m){ sell += fp.m[k][0]; buy += fp.m[k][1]; }
-    this.drawFpText(ctx, x, bw, top, bot, sell, buy);
-  },
   // lighten (amt>0) / darken (amt<0) a #rrggbb colour — for the brick gradient
   shade(hex, amt){
     const c = this._shadeCache || (this._shadeCache = {}), k = hex+'|'+amt;
@@ -2606,7 +2582,6 @@ const Render = {
     r=Math.round(r+(t-r)*a); g=Math.round(g+(t-g)*a); b=Math.round(b+(t-b)*a);
     return (c[k] = 'rgb('+r+','+g+','+b+')');
   },
-  // faint hexagon lattice behind the bricks (dark mode only) — echoes the reference design
   // Kill Zones: one translucent dashed box per zone-occurrence, spanning the bars/bricks formed inside the
   // time window (IST) and the window's high-low. A zone that is running right now extends to the right edge.
   killZoneGroups(series){
@@ -2723,16 +2698,6 @@ const Render = {
     }
     ctx.drawImage(this._bg.cv, 0, 0, w, h);
   },
-  hexPattern(ctx, dark){
-    const ck = dark ? '_hexPat' : '_hexPatL';
-    if (this[ck]) return this[ck];
-    const cv = document.createElement('canvas'); cv.width = 18; cv.height = 30;
-    const g = cv.getContext('2d'); g.strokeStyle = dark ? 'rgba(130,145,255,.085)' : 'rgba(90,105,220,.09)'; g.lineWidth = 1;
-    [[0,0],[18,0],[9,15],[-9,15],[27,15],[0,30],[18,30]].forEach(([cx,cy])=>{
-      g.beginPath(); g.moveTo(cx,cy-10); g.lineTo(cx+9,cy-5); g.lineTo(cx+9,cy+5); g.lineTo(cx,cy+10); g.lineTo(cx-9,cy+5); g.lineTo(cx-9,cy-5); g.closePath(); g.stroke();
-    });
-    return (this[ck] = ctx.createPattern(cv,'repeat'));
-  },
   // rounded-rect path (all four corners) — used for Renko bricks
   rrPath(ctx, x, y, w, h, r){
     r = Math.max(0, Math.min(r, w/2, h/2));
@@ -2794,26 +2759,12 @@ const Render = {
     // Edge-to-edge solid boxes, width fixed to the column spacing we already committed to
     // above — no per-brick self-referential sizing, so this can never explode or collapse.
     const bw = renderPxPerBar;
-    const fpMode = !!state.settings.fpOn;
-    let maxV = 0;
-    if (fpMode){
-      for (const b of visible){ if (!b.fp) continue; for (const key in b.fp.m){ const c = b.fp.m[key]; if (c[0]>maxV) maxV=c[0]; if (c[1]>maxV) maxV=c[1]; } }
-      if (maxV <= 0) maxV = 1;
-    }
     visible.forEach((b,k)=>{
       const i = startIdx+k;
       const x = xToPx(i);
       const up = b.dir>=0;
-      if (fpMode && b.fp){ try{ this.drawFootprintBrick(ctx, b, x, bw, yToPx, maxV); return; }catch(e){ console.error('footprint draw failed', e); } }
       ctx.fillStyle = up ? state.settings.colors.up : state.settings.colors.down;
       const yTop = yToPx(Math.max(b.o,b.c)), yBot = yToPx(Math.min(b.o,b.c));
-      if (fpMode){
-        // footprint view = hollow bricks (outline only); bricks formed before the page was opened have no volume inside
-        ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1.5; ctx.setLineDash([]);
-        const hh = Math.max(2,yBot-yTop-1);
-        this.rrPath(ctx, x-bw/2+0.5, yTop+0.5, Math.max(2,bw-1), hh, this.brickRadius(bw,hh)); ctx.stroke();
-        return;
-      }
       { // brick edge-to-edge; separation is only ONE DEVICE pixel (TradingView style)
         const g = this.brickGap(bw), bwi = Math.max(1, bw-g), hh = Math.max(1, (yBot-yTop)-g);
         const base = up ? state.settings.colors.up : state.settings.colors.down;
@@ -3193,8 +3144,8 @@ const Overlays = {
       if (i>0 && dir[i]!==dir[i-1] && candles[i]){
         const bull = dir[i]===1;
         const color = bull ? stCol().up : stCol().down;
-        const my = bull ? yToPx(candles[i].l)+12+4*((state.settings.sigSize||1.5)-1)*2 : yToPx(candles[i].h)-12-4*((state.settings.sigSize||1.5)-1)*2;
-        Render.signalSym(ctx, bull ? (state.settings.stBuySym || 'triangle') : (state.settings.stSellSym || 'triangle'), x, my, 5 * (state.settings.sigSize || 1.5), bull, color, 'stc|'+(bull?'B':'S')+'|'+(candles[i].t||i), i, i === liveIdx);
+        const my = bull ? yToPx(candles[i].l)+12+4*((state.settings.stSigSize||1.1)-1)*2 : yToPx(candles[i].h)-12-4*((state.settings.stSigSize||1.1)-1)*2;
+        Render.signalSym(ctx, bull ? (state.settings.stBuySym || 'triangle') : (state.settings.stSellSym || 'triangle'), x, my, 5 * (state.settings.stSigSize || 1.1), bull, color, 'stc|'+(bull?'B':'S')+'|'+(candles[i].t||i), i, i === liveIdx);
       }
     }
   },
@@ -3218,29 +3169,11 @@ const Overlays = {
       if (i>0 && dir[i]!==dir[i-1] && b){
         const bull = dir[i]===1;
         const color = bull ? stCol().up : stCol().down;
-        const my = bull ? yToPx(Math.min(b.o,b.c))+12+4*((state.settings.sigSize||1.5)-1)*2 : yToPx(Math.max(b.o,b.c))-12-4*((state.settings.sigSize||1.5)-1)*2;
-        Render.signalSym(ctx, bull ? (state.settings.stBuySym || 'triangle') : (state.settings.stSellSym || 'triangle'), x, my, 5 * (state.settings.sigSize || 1.5), bull, color, 'str|'+(bull?'B':'S')+'|'+b.t+'|'+b.c, i, i === liveIdx);
+        const my = bull ? yToPx(Math.min(b.o,b.c))+12+4*((state.settings.stSigSize||1.1)-1)*2 : yToPx(Math.max(b.o,b.c))-12-4*((state.settings.stSigSize||1.1)-1)*2;
+        Render.signalSym(ctx, bull ? (state.settings.stBuySym || 'triangle') : (state.settings.stSellSym || 'triangle'), x, my, 5 * (state.settings.stSigSize || 1.1), bull, color, 'str|'+(bull?'B':'S')+'|'+b.t+'|'+b.c, i, i === liveIdx);
       }
     }
     ctx.setLineDash([]);
-  },
-
-  // ---- VWAP line on the bricks (breaks at every anchor reset) ----
-  drawVwapOnRenko(ctx, startIdx, endIdx, xToPx, yToPx){
-    const { val, key } = Indicators.vwapRenko;
-    if (!val.length) return;
-    const S = state.settings;
-    ctx.save();
-    ctx.strokeStyle = S.vwapColor; ctx.lineWidth = S.vwapWidth || 2; ctx.setLineDash([]);
-    let px = null, py = null;
-    for (let i=startIdx;i<=endIdx;i++){
-      const v = val[i];
-      if (v == null || !isFinite(v)){ px = null; continue; }
-      const x = xToPx(i), y = yToPx(v);
-      if (px != null && key[i] === key[i-1]){ ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(x,y); ctx.stroke(); }
-      px = x; py = y;
-    }
-    ctx.restore();
   },
 
   // ---- Reversal Zones — core box + outer box + glow/solid center line at the pivot,
@@ -3367,9 +3300,6 @@ function fmtDateIST(ts){
   const mon = String(d.getUTCMonth()+1).padStart(2,'0');
   return `${day}/${mon}/${d.getUTCFullYear()}`;
 }
-function fmtDateTimeIST(ts){
-  return `${fmtDateIST(ts)}, ${fmtTimeIST(ts)} IST`;
-}
 function setStatus(live, text){
   state.wsConnected = live;
   // live = green | connecting/loading = amber | everything else = red (offline)
@@ -3420,7 +3350,7 @@ function buildTfSelect(){
 }
 
 const PINNED_SYMBOLS = ['BTCUSDT.P','ETHUSDT.P','SOLUSDT.P','BNBUSDT.P','XRPUSDT.P','DOGEUSDT.P','XAUUSDT.P','XAGUSDT.P'];
-const FAV_KEY = 'ankit_fav_syms_v1';
+const FAV_KEY = 'rt_fav_syms_v1';
 let favSymbols = [];
 try{ const f = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); if (Array.isArray(f)) favSymbols = f.filter(x => typeof x === 'string'); }catch(e){}
 function saveFavs(){ try{ localStorage.setItem(FAV_KEY, JSON.stringify(favSymbols)); }catch(e){} }
@@ -3522,7 +3452,7 @@ function bindSymbolPicker(){
   });
 }
 // ----- full perpetual list from Binance (cached 6h) -----
-const SYM_CACHE_KEY = 'ankit_fut_perps_v1';
+const SYM_CACHE_KEY = 'rt_fut_perps_v1';
 function applySymbolList(bases){
   bases.forEach(b => { CFG.symbolMarket[b + '.P'] = 'futures'; });
 }
@@ -3662,7 +3592,7 @@ function bindUI(){
     Render.draw();
   };
   document.addEventListener('click', ()=>{ indicatorDropdown.classList.add('hidden'); drawDropdown.classList.add('hidden'); });
-  const toggleMap = { btnST:'supertrend', btnVWAP:'vwap', btnEMA:'emaOn', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
+  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
   Object.entries(toggleMap).forEach(([btnId,key])=>{
     const btn = document.getElementById(btnId);
     if (!btn) return;
@@ -3726,7 +3656,6 @@ function bindUI(){
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
     stBuySym:'stBuySym', stSellSym:'stSellSym', emaBuySym:'emaBuySym', emaSellSym:'emaSellSym', bgStyle:'bgStyle',
-    vwapAnchor:'vwapAnchor', vwapWidth:'vwapWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle'
   };
   // ---- Renko brick size: Fixed / Auto (ATR) / Percentage ----
@@ -3767,9 +3696,6 @@ function bindUI(){
     };
   });
 
-  // ---- VWAP color ----
-  { const el = document.getElementById('vwapColor');
-    if (el) el.oninput = ()=>{ state.settings.vwapColor = el.value; saveLayout(); Render.draw(); }; }
 
   // ---- EMA lines (up to 4, individually toggleable) ----
   state.indicators.ema.forEach((line, i)=>{
@@ -3803,6 +3729,7 @@ function bindUI(){
   // ---- fill between EMA 1 & EMA 2 ----
   const fOn = document.getElementById('emaFillOn'), fOp = document.getElementById('emaFillOpacity');
   if (fOn) fOn.onchange = ()=>{ state.settings.emaFillOn = fOn.checked; saveLayout(); Render.draw(); };
+  { const z2 = document.getElementById('stSigSize'); if (z2) z2.onchange = ()=>{ state.settings.stSigSize = Math.max(0.5, Math.min(4, parseFloat(z2.value) || 1.1)); saveLayout(); Render.draw(); }; }
   { const z = document.getElementById('sigSize'); if (z) z.onchange = ()=>{ state.settings.sigSize = Math.max(0.5, Math.min(4, parseFloat(z.value) || 1.5)); saveLayout(); Render.draw(); }; }
   { const a = document.getElementById('sigAnim'), b = document.getElementById('sigPulse');
     if (a) a.onchange = ()=>{ state.settings.sigAnim = a.checked; saveLayout(); Render.draw(); };
@@ -3882,17 +3809,6 @@ function bindUI(){
     Indicators.recompute();
     Render.draw();
   };
-}
-
-// Fetch a small run of 1d candles for a symbol — used only to compute a daily ATR(5),
-// independent of whatever intraday timeframe is currently on screen.
-async function fetchDailyCandles(displaySymbol, limit=40){
-  const symbol = apiSymbol(displaySymbol);
-  const url = `${restBaseFor(displaySymbol)}${klinesPathFor(displaySymbol)}?symbol=${symbol}&interval=1d&limit=${limit}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('REST ' + res.status);
-  const raw = await res.json();
-  return raw.map(k => ({ t:k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5] }));
 }
 
 // 1-hour candles (the source for building N-hour timeframes, which Binance doesn't publish)
@@ -3975,7 +3891,7 @@ async function applyAtrRenkoSizing(){
 async function refresh24hTicker(){
   try{
     const symbol = apiSymbol(state.symbol);
-    const path = marketFor(state.symbol)==='futures' ? '/fapi/v1/ticker/24hr' : '/api/v3/ticker/24hr';
+    const path = '/fapi/v1/ticker/24hr';
     const url = `${restBaseFor(state.symbol)}${path}?symbol=${symbol}`;
     const res = await fetch(url);
     if (!res.ok) return;
@@ -4081,6 +3997,7 @@ async function loadSymbolAndTf(){
     Render.draw();
     setStatus(false, `loading history… (${partialHist.length} bars)`);
   };
+  refresh24hTicker();
   const { candles: hist, baseInterval } = await fetchHistorical(state.symbol, state.tf, onHistoryProgress);
   if (loadGen !== loadGeneration) return; // superseded by a newer load — don't finish applying this one
   // No history at all — arm the
@@ -4128,7 +4045,6 @@ async function loadSymbolAndTf(){
   if (firstBatch) Render.fitToView();
   Render.draw();
   connectWS();
-  refresh24hTicker();
   if (tickerTimer) clearInterval(tickerTimer);
   tickerTimer = setInterval(refresh24hTicker, 20000);
 }
@@ -4139,7 +4055,7 @@ async function loadSymbolAndTf(){
    localStorage works normally here and is the right tool for "remember
    my settings" instead of re-configuring everything on every reload.
    --------------------------------------------------------------------- */
-const LAYOUT_KEY = 'ankitV4_layout_v1';
+const LAYOUT_KEY = 'rt_layout_v1';
 function saveLayout(){
   try{
     localStorage.setItem(LAYOUT_KEY, JSON.stringify({
@@ -4166,18 +4082,9 @@ function loadLayout(){
     state.renkoOverlay = false; // Renko Line indicator removed — never restore it from an old saved layout
     if (typeof saved.yZoom==='number') state.yZoom = saved.yZoom;
     if (saved.indicators){ const si = Object.assign({}, saved.indicators); delete si.superIchi; delete si.smc; delete si.alligator; delete si.fractals; Object.assign(state.indicators, si); }
-    state.settings.fpOn = false;   // footprint chart mode removed (the footprint table replaces it)
-    state.indicators.vwap = false; // VWAP removed — never restore it from an old saved layout
     if (saved.settings) Object.assign(state.settings, saved.settings);
     if (saved.settings && saved.settings.colors) Object.assign(state.settings.colors, saved.settings.colors);
     if (saved.theme==='dark' || saved.theme==='light') state.theme = saved.theme;
-    try{ if (!localStorage.getItem('ankitV4_fx4')){ // one-time: dark-pink Renko down brick; Supertrend keeps its own green/violet
-      state.settings.colors.down = '#d6246e'; state.settings.colors.stUp = '#34d3b3'; state.settings.colors.stDown = '#7461ee'; localStorage.setItem('ankitV4_fx4','1');
-    } }catch(e){}
-    try{ if (!localStorage.getItem('ankitV4_fx3')){ // one-time: new green/violet brick colours + modern dark theme
-      state.settings.colors.up = '#34d3b3'; state.settings.colors.down = '#d6246e'; state.settings.colors.stUp = '#34d3b3'; state.settings.colors.stDown = '#7461ee'; state.theme = 'dark'; localStorage.setItem('ankitV4_fx3','1'); localStorage.setItem('ankitV4_fx2','1');
-    } }catch(e){}
-    try{ if (!localStorage.getItem('ankitV4_fx2')){ state.theme = 'light'; localStorage.setItem('ankitV4_fx2','1'); } }catch(e){} // one-time: back to the original light look
     if (saved.drawings && Array.isArray(saved.drawings.hLines) && Array.isArray(saved.drawings.vLines)) state.drawings = saved.drawings;
   } catch(e){ /* corrupt/blocked storage — just start fresh */ }
 }
@@ -4191,14 +4098,12 @@ function syncUIFromState(){
   document.getElementById('boxPct').value = state.settings.boxPct;
   showBoxModeUI();
   document.getElementById('btnST').classList.toggle('active', !!state.indicators.supertrend);
-  document.getElementById('btnVWAP').classList.toggle('active', !!state.indicators.vwap);
   document.getElementById('btnEMA').classList.toggle('active', !!state.indicators.emaOn);
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   const map = { rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
     stPeriod:'stPeriod', stMult:'stMult', stSource:'stSource', stLineWidth:'stLineWidth', stLineStyle:'stLineStyle',
     stBuySym:'stBuySym', stSellSym:'stSellSym', emaBuySym:'emaBuySym', emaSellSym:'emaSellSym', bgStyle:'bgStyle',
-    vwapAnchor:'vwapAnchor', vwapWidth:'vwapWidth',
     lineWidth:'lineWidth', lineStyle:'lineStyle' };
   Object.entries(map).forEach(([elId,key])=>{
     const el = document.getElementById(elId);
@@ -4216,12 +4121,12 @@ function syncUIFromState(){
   document.getElementById('colorRenkoLineDown').value = state.settings.colors.renkoLineDown;
   document.getElementById('colorEmaFillUp').value = state.settings.colors.emaFillUp;
   document.getElementById('colorEmaFillDown').value = state.settings.colors.emaFillDown;
-  document.getElementById('vwapColor').value = state.settings.vwapColor;
   document.getElementById('emaFillOn').checked = !!state.settings.emaFillOn;
   { const g = document.getElementById('gridOn'); if (g) g.checked = !!state.settings.gridOn; }
   try{ if (window.__updGhost) window.__updGhost(); if (window.__updKz) window.__updKz(); }catch(e){}
   document.getElementById('emaFillOpacity').value = state.settings.emaFillOpacity;
   document.getElementById('emaSignalOn').checked = state.settings.emaSignalOn !== false;
+  { const z2 = document.getElementById('stSigSize'); if (z2) z2.value = state.settings.stSigSize || 1.1; }
   { const z = document.getElementById('sigSize'); if (z) z.value = state.settings.sigSize || 1.5; }
   { const a = document.getElementById('sigAnim'), b = document.getElementById('sigPulse'); if (a) a.checked = state.settings.sigAnim !== false; if (b) b.checked = state.settings.sigPulse !== false; }
   document.getElementById('colorEmaBuy').value = state.settings.colors.emaBuy;
@@ -4319,7 +4224,7 @@ function closePalette(){ document.getElementById('colPal').classList.remove('ope
    v5 ENHANCEMENTS — Alerts, Presets, Settings accordion/search, shortcuts
    ========================================================================= */
 const Alerts = {
-  KEY: 'ankitV4_alerts_v1',
+  KEY: 'rt_alerts_v1',
   cfg: { stFlip:false, emaCross:false, sound:true, vibrate:true, notify:false, awake:false },
   prices: [],           // { id, sym, price }
   seen: new Set(), ready: false, ctxKey: '', prev: null, prevSym: '', ac: null, wake: null, toastTimer: null,
@@ -4353,7 +4258,7 @@ const Alerts = {
   },
   async notifyOS(title, body){
     if (!this.cfg.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
-    const opts = { body, tag:'ankit-'+Date.now(), renotify:true, vibrate:[200,100,200] };
+    const opts = { body, tag:'renko-'+Date.now(), renotify:true, vibrate:[200,100,200] };
     try{
       if (navigator.serviceWorker){
         const reg = await Promise.race([ navigator.serviceWorker.ready, new Promise(r=>setTimeout(r,1500)) ]);
@@ -4511,8 +4416,8 @@ const BUILTIN_PRESETS = {
   'Scalping 1s': { tf:'1s',  settings:{ boxMode:'auto', boxDivisor:46, stPeriod:7,  stMult:2 } },
   'Swing 15m':   { tf:'15m', settings:{ boxMode:'auto', boxDivisor:18, stPeriod:10, stMult:3 } }
 };
-const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','sigAnim','sigPulse','sigSize','lineWidth','lineStyle','vwapAnchor','vwapWidth'];
-const PRESET_KEY = 'ankitV4_presets_v1';
+const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','sigAnim','sigPulse','sigSize','stSigSize','lineWidth','lineStyle'];
+const PRESET_KEY = 'rt_presets_v1';
 function loadUserPresets(){ try{ return JSON.parse(localStorage.getItem(PRESET_KEY)||'{}') || {}; }catch(e){ return {}; } }
 function saveUserPresets(o){ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){} }
 function capturePreset(){
@@ -4520,7 +4425,7 @@ function capturePreset(){
   PRESET_KEYS.forEach(k=>{ if (S[k] !== undefined) o[k] = S[k]; });
   const I = state.indicators;
   return { tf: state.tf, settings:o, kz: (S.kz||[]).map(z=>({ ...z })), killOn: S.killOn !== false, colors:{ ...S.colors }, ema: I.ema.map(e=>({ ...e })),
-           ind:{ supertrend:!!I.supertrend, emaOn:!!I.emaOn, zlkOn:!!I.zlkOn, sessionBreaks:!!I.sessionBreaks, vwap:!!I.vwap } };
+           ind:{ supertrend:!!I.supertrend, emaOn:!!I.emaOn, zlkOn:!!I.zlkOn, sessionBreaks:!!I.sessionBreaks } };
 }
 async function applyPreset(pr){
   Object.assign(state.settings, pr.settings || {});
@@ -4584,12 +4489,6 @@ function setupEnhancements(){
     ga.addEventListener('input', ()=>{ state.settings.ghostAlpha = parseInt(ga.value, 10); gv.textContent = ga.value + '%'; saveLayout(); Render.draw(); });
   }
   { const g = $('gridOn'); g.checked = !!state.settings.gridOn; g.onchange = ()=>{ state.settings.gridOn = g.checked; saveLayout(); Render.draw(); }; }
-  try{
-    if (!localStorage.getItem('ankit_bg_honey_v1')){
-      localStorage.setItem('ankit_bg_honey_v1','1');
-      state.settings.bgStyle = 'honey'; syncUIFromState(); saveLayout(); Render.draw();
-    }
-  }catch(e){}
 
   // ---- Zoom + / - (time axis, anchored on the latest brick) ----
   const zoom = f => { state.pxPerBar = Math.min(100, Math.max(0.5, state.pxPerBar * f)); Render.draw(); };
