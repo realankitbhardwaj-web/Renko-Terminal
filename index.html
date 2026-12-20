@@ -520,6 +520,9 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Sell Signal Color <input type="color" id="colorEmaSell" value="#f23645"></div>
     <div class="row">EMA Buy Symbol <select id="emaBuySym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option><option value="cross">✕ Cross</option><option value="none">None (hide)</option></select></div>
     <div class="row">EMA Sell Symbol <select id="emaSellSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option><option value="cross">✕ Cross</option><option value="none">None (hide)</option></select></div>
+    <div class="row">Signal size (EMA + Supertrend) <input type="number" id="sigSize" value="1.5" min="0.5" max="4" step="0.1"></div>
+    <div class="row">Signal animation (EMA + Supertrend) <input type="checkbox" id="sigAnim" checked></div>
+    <div class="row">Keep bouncing the latest signal <input type="checkbox" id="sigPulse" checked></div>
 
     <h4>ZLEMA + Kalman</h4>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Separate from the EMA lines, so you can show both together. Price is smoothed with a Kalman filter, then a zero-lag EMA is taken on the bricks. Turn it on from the 📊 Indicators menu. Period 0 hides a line.</div>
@@ -721,6 +724,7 @@ const state = {
     killOn: true,     // Kill Zones (session boxes) — part of the Sessions indicator
     kzFill: 11, kzBW: 1, kzBS: 'dashed', kzRad: 0, kzLabel: true, kzExtend: true, breakLinesOn: true,
     emaSignalOn: true,                                 // BUY / SELL markers where EMA 1 crosses EMA 2
+    sigAnim: true, sigPulse: true, sigSize: 1.5,                     // signal marker animation / live-signal pulse
     ichiConv: 9, ichiBase: 26, ichiSpanB: 52, ichiDisplacement: 26,
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
     rzLevelExtend: 10,                                 // levelExtend — how many bars the core/outer boxes extend right
@@ -1879,6 +1883,70 @@ function srcValue(bar, mode){
       right-side price scale, overlays (EMA/Ichimoku/SuperIchi/ZLEMA/
       Reversal boxes/Renko overlay line), basic pan+zoom.
    --------------------------------------------------------------------- */
+
+// ---- Signal animation engine (BUY/SELL markers): pop-in + ring burst + glow, and a soft pulse on the live signal ----
+const SigFX = {
+  t0: new Map(), ctxKey: '', warmUntil: 0, lastN: 0, timer: 0,
+  on(){ return state.settings.sigAnim !== false; },
+  pulseOn(){ return state.settings.sigPulse !== false; },
+  total(){ return (state.chartType==='renko' ? state.classicRenkoBricks : state.candles).length; },
+  // called once at the start of every paint: detects symbol/timeframe change or a bulk history load,
+  // so signals that already exist are shown still (only signals formed while you watch animate)
+  begin(){
+    const now = performance.now(), n = this.total();
+    const ck = state.symbol + '|' + state.tf + '|' + state.chartType;
+    if (ck !== this.ctxKey || Math.abs(n - this.lastN) > 6){
+      this.ctxKey = ck; this.t0.clear(); this.warmUntil = now + 1500;
+    }
+    this.lastN = n;
+  },
+  kick(){
+    if (this.timer || document.hidden) return;
+    this.timer = setTimeout(()=>{ this.timer = 0; if (!document.hidden) Render.draw(); }, 33); // ~30fps while animating
+  },
+  frame(key, idx, sz, latest){
+    const now = performance.now();
+    const live = idx >= this.total() - 3; // fresh signal (last 3 bricks) -> gets the pop-in animation
+    let t = this.t0.get(key);
+    if (t === undefined){
+      t = (live && now > this.warmUntil) ? now : -1e9;
+      this.t0.set(key, t);
+      if (this.t0.size > 300){ const a = [...this.t0.keys()]; for (let i=0;i<150;i++) this.t0.delete(a[i]); }
+    }
+    const age = now - t;
+    const f = { s:1, alpha:1, dy:0, glow:0, rings:[], active:false };
+    if (age < 1400){
+      f.active = true;
+      const D = 520;
+      if (age < D){
+        const p = age / D, c1 = 1.70158, c3 = c1 + 1;
+        const e = 1 + c3*Math.pow(p-1,3) + c1*Math.pow(p-1,2); // easeOutBack (little overshoot)
+        f.s = Math.max(0.001, e); f.dy = (1 - Math.min(1,e)) * 16; f.alpha = Math.min(1, age/160);
+      }
+      if (age < 950){
+        const p = age / 950, ep = 1 - Math.pow(1-p, 3);
+        f.rings.push({ r: 1.2 + 4.4*ep, a: 0.75*(1-p), w: 0.6 + 2.2*(1-p) });
+      }
+      f.glow = 18 * (1 - age/1400);
+    }
+    if (latest && this.pulseOn()){ // latest signal of this indicator keeps bouncing until a newer one appears
+      f.active = true;
+      const p = (now % 1800) / 1800;
+      f.rings.push({ r: 1.1 + 2.6*p, a: 0.5*(1-p), w: 1.6*(1-p) + 0.4 });
+      // vertical bounce: marker keeps nudging up/down (towards the brick it points at, then back out)
+      const bdy = (tt) => -Math.abs(Math.sin(((tt % 900) / 900) * Math.PI)) * sz * 2.0 + sz * 0.5; // negative = towards pointing direction
+      const bounce = Math.abs(Math.sin(((now % 900) / 900) * Math.PI));
+      f.dyBase = f.dy;
+      f.dy += bdy(now);
+      // fading ghost copies behind the marker, so the up/down motion is visible on every symbol shape
+      f.trail = [ { dy: f.dyBase + bdy(now - 45), a: 0.38 }, { dy: f.dyBase + bdy(now - 90), a: 0.2 } ];
+      f.s *= 1 + 0.05*bounce;
+      f.glow = Math.max(f.glow, 6 + 6*bounce);
+    }
+    return f;
+  }
+};
+
 const Render = {
   canvas: null, ctx: null, dpr: 1,
   padRight: 52, padTop: 10, padBottom: 22,
@@ -2191,6 +2259,7 @@ const Render = {
   },
   drawNow(){
     const ctx = this.ctx;
+    try{ SigFX.begin(); }catch(e){}
     ctx.clearRect(0,0,this.w,this.h);
     const isDark = state.theme==='dark';
     this.drawBackground(ctx, isDark);
@@ -2675,8 +2744,33 @@ const Render = {
     ctx.closePath();
   },
   // Buy/Sell marker symbol (no text). kind: triangle|arrow|circle|diamond|square|cross|none. bull = points up.
-  signalSym(ctx, kind, cx, cy, sz, bull, color){
+  signalSym(ctx, kind, cx, cy, sz, bull, color, fxKey, fxIdx, fxLatest){
     if (kind === 'none') return;
+    if (fxKey && SigFX.on()){
+      const fx = SigFX.frame(fxKey, fxIdx, sz, fxLatest), dd = bull ? 1 : -1; // bull marker sits under the brick -> slides up into place
+      ctx.save();
+      for (const r of fx.rings){ ctx.beginPath(); ctx.arc(cx, cy, sz*r.r, 0, Math.PI*2); ctx.globalAlpha = Math.max(0, r.a); ctx.strokeStyle = color; ctx.lineWidth = r.w; ctx.stroke(); }
+      ctx.restore();
+      if (fx.trail){
+        for (const g of fx.trail){
+          ctx.save(); ctx.globalAlpha = fx.alpha * g.a;
+          ctx.translate(cx, cy + dd*g.dy); ctx.scale(fx.s, fx.s); ctx.translate(-cx, -cy);
+          this._signalShape(ctx, kind, cx, cy, sz, bull, color);
+          ctx.restore();
+        }
+      }
+      ctx.save();
+      ctx.globalAlpha = fx.alpha;
+      if (fx.glow > 0){ ctx.shadowColor = color; ctx.shadowBlur = fx.glow; }
+      ctx.translate(cx, cy + dd*fx.dy); ctx.scale(fx.s, fx.s); ctx.translate(-cx, -cy);
+      this._signalShape(ctx, kind, cx, cy, sz, bull, color);
+      ctx.restore();
+      if (fx.active) SigFX.kick();
+      return;
+    }
+    this._signalShape(ctx, kind, cx, cy, sz, bull, color);
+  },
+  _signalShape(ctx, kind, cx, cy, sz, bull, color){
     const d = bull ? -1 : 1; // -1 = up on screen
     ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.beginPath();
@@ -2993,7 +3087,7 @@ const Overlays = {
     if (st.emaSignalOn !== false && emas[0] && emas[1] && emas[0].on !== false && emas[1].on !== false){
       const A = Indicators.emaRenko[emas[0].period], B = Indicators.emaRenko[emas[1].period];
       if (A && B){
-        const col = st.colors, sz = Math.max(4, Math.min(7, state.pxPerBar * 0.5));
+        const col = st.colors, sz = Math.max(4, Math.min(7, state.pxPerBar * 0.5)) * (st.sigSize || 1.5);
         ctx.save();
         ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
         // sign of (EMA1 - EMA2) on the last bar where it was not exactly zero, so a touch-and-go is not a cross
@@ -3004,6 +3098,13 @@ const Overlays = {
           }
           return 0;
         };
+        let liveIdx = -1; // index of the most recent EMA cross (either direction)
+        if (SigFX.on()){
+          for (let k=Math.min(A.length, state.classicRenkoBricks.length)-1; k>=1; k--){
+            const a1 = signAt(k); if (!a1) break;
+            const a0 = signAt(k-1); if (a0 && a0 !== a1){ liveIdx = k; break; }
+          }
+        }
         for (let i=Math.max(startIdx,1);i<=endIdx;i++){
           if (A[i]==null || B[i]==null) continue;
           const s1 = signAt(i); if (!s1) continue;
@@ -3012,10 +3113,10 @@ const Overlays = {
           const x = xToPx(i);
           if (s1 > 0){ // EMA 1 crossed above EMA 2 -> BUY, marker under the brick
             const y = yToPx(Math.min(b.o, b.c)) + 6 + sz;
-            Render.signalSym(ctx, st.emaBuySym || 'triangle', x, y, sz, true, col.emaBuy);
+            Render.signalSym(ctx, st.emaBuySym || 'triangle', x, y, sz, true, col.emaBuy, 'emaB|'+b.t+'|'+b.c, i, i === liveIdx);
           } else {     // EMA 1 crossed below EMA 2 -> SELL, marker above the brick
             const y = yToPx(Math.max(b.o, b.c)) - 6 - sz;
-            Render.signalSym(ctx, st.emaSellSym || 'triangle', x, y, sz, false, col.emaSell);
+            Render.signalSym(ctx, st.emaSellSym || 'triangle', x, y, sz, false, col.emaSell, 'emaS|'+b.t+'|'+b.c, i, i === liveIdx);
           }
         }
         ctx.restore();
@@ -3076,6 +3177,8 @@ const Overlays = {
   drawSupertrend(ctx, startIdx, endIdx, xToPx, yToPx){
     const { line, dir } = Indicators.supertrend;
     const candles = state.candles;
+    let liveIdx = -1; // most recent Supertrend flip
+    if (SigFX.on()){ for (let k=Math.min(dir.length, candles.length)-1; k>=1; k--){ if (dir[k]!==dir[k-1]){ liveIdx = k; break; } } }
     ctx.lineWidth=1.8;
     let prevX=null, prevY=null;
     for (let i=startIdx;i<=endIdx;i++){
@@ -3090,8 +3193,8 @@ const Overlays = {
       if (i>0 && dir[i]!==dir[i-1] && candles[i]){
         const bull = dir[i]===1;
         const color = bull ? stCol().up : stCol().down;
-        const my = bull ? yToPx(candles[i].l)+12 : yToPx(candles[i].h)-12;
-        Render.signalSym(ctx, bull ? (state.settings.stBuySym || 'triangle') : (state.settings.stSellSym || 'triangle'), x, my, 5, bull, color);
+        const my = bull ? yToPx(candles[i].l)+12+4*((state.settings.sigSize||1.5)-1)*2 : yToPx(candles[i].h)-12-4*((state.settings.sigSize||1.5)-1)*2;
+        Render.signalSym(ctx, bull ? (state.settings.stBuySym || 'triangle') : (state.settings.stSellSym || 'triangle'), x, my, 5 * (state.settings.sigSize || 1.5), bull, color, 'stc|'+(bull?'B':'S')+'|'+(candles[i].t||i), i, i === liveIdx);
       }
     }
   },
@@ -3099,6 +3202,8 @@ const Overlays = {
     // Uses the Renko-native series (Indicators.supertrendRenko), indexed the same way as
     // the bricks themselves — absolute index i lines up directly, no time-mapping needed.
     const { line, dir } = Indicators.supertrendRenko;
+    let liveIdx = -1; // most recent Supertrend flip
+    if (SigFX.on()){ for (let k=Math.min(dir.length, state.classicRenkoBricks.length)-1; k>=1; k--){ if (dir[k]!=null && dir[k-1]!=null && dir[k]!==dir[k-1]){ liveIdx = k; break; } } }
     applyLineStyle(ctx, state.settings.stLineWidth, state.settings.stLineStyle);
     let prevX=null, prevY=null;
     for (let i=startIdx;i<=endIdx;i++){
@@ -3113,8 +3218,8 @@ const Overlays = {
       if (i>0 && dir[i]!==dir[i-1] && b){
         const bull = dir[i]===1;
         const color = bull ? stCol().up : stCol().down;
-        const my = bull ? yToPx(Math.min(b.o,b.c))+12 : yToPx(Math.max(b.o,b.c))-12;
-        Render.signalSym(ctx, bull ? (state.settings.stBuySym || 'triangle') : (state.settings.stSellSym || 'triangle'), x, my, 5, bull, color);
+        const my = bull ? yToPx(Math.min(b.o,b.c))+12+4*((state.settings.sigSize||1.5)-1)*2 : yToPx(Math.max(b.o,b.c))-12-4*((state.settings.sigSize||1.5)-1)*2;
+        Render.signalSym(ctx, bull ? (state.settings.stBuySym || 'triangle') : (state.settings.stSellSym || 'triangle'), x, my, 5 * (state.settings.sigSize || 1.5), bull, color, 'str|'+(bull?'B':'S')+'|'+b.t+'|'+b.c, i, i === liveIdx);
       }
     }
     ctx.setLineDash([]);
@@ -3698,6 +3803,10 @@ function bindUI(){
   // ---- fill between EMA 1 & EMA 2 ----
   const fOn = document.getElementById('emaFillOn'), fOp = document.getElementById('emaFillOpacity');
   if (fOn) fOn.onchange = ()=>{ state.settings.emaFillOn = fOn.checked; saveLayout(); Render.draw(); };
+  { const z = document.getElementById('sigSize'); if (z) z.onchange = ()=>{ state.settings.sigSize = Math.max(0.5, Math.min(4, parseFloat(z.value) || 1.5)); saveLayout(); Render.draw(); }; }
+  { const a = document.getElementById('sigAnim'), b = document.getElementById('sigPulse');
+    if (a) a.onchange = ()=>{ state.settings.sigAnim = a.checked; saveLayout(); Render.draw(); };
+    if (b) b.onchange = ()=>{ state.settings.sigPulse = b.checked; saveLayout(); Render.draw(); }; }
   const sOn = document.getElementById('emaSignalOn');
   if (sOn) sOn.onchange = ()=>{ state.settings.emaSignalOn = sOn.checked; saveLayout(); Render.draw(); };
   if (fOp) fOp.onchange = ()=>{ state.settings.emaFillOpacity = Math.max(0, Math.min(100, parseFloat(fOp.value) || 0)); saveLayout(); Render.draw(); };
@@ -4113,6 +4222,8 @@ function syncUIFromState(){
   try{ if (window.__updGhost) window.__updGhost(); if (window.__updKz) window.__updKz(); }catch(e){}
   document.getElementById('emaFillOpacity').value = state.settings.emaFillOpacity;
   document.getElementById('emaSignalOn').checked = state.settings.emaSignalOn !== false;
+  { const z = document.getElementById('sigSize'); if (z) z.value = state.settings.sigSize || 1.5; }
+  { const a = document.getElementById('sigAnim'), b = document.getElementById('sigPulse'); if (a) a.checked = state.settings.sigAnim !== false; if (b) b.checked = state.settings.sigPulse !== false; }
   document.getElementById('colorEmaBuy').value = state.settings.colors.emaBuy;
   document.getElementById('colorEmaSell').value = state.settings.colors.emaSell;
   state.indicators.ema.forEach((line, i)=>{
@@ -4400,7 +4511,7 @@ const BUILTIN_PRESETS = {
   'Scalping 1s': { tf:'1s',  settings:{ boxMode:'auto', boxDivisor:46, stPeriod:7,  stMult:2 } },
   'Swing 15m':   { tf:'15m', settings:{ boxMode:'auto', boxDivisor:18, stPeriod:10, stMult:3 } }
 };
-const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','lineWidth','lineStyle','vwapAnchor','vwapWidth'];
+const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','sigAnim','sigPulse','sigSize','lineWidth','lineStyle','vwapAnchor','vwapWidth'];
 const PRESET_KEY = 'ankitV4_presets_v1';
 function loadUserPresets(){ try{ return JSON.parse(localStorage.getItem(PRESET_KEY)||'{}') || {}; }catch(e){ return {}; } }
 function saveUserPresets(o){ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){} }
