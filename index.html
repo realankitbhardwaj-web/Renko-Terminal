@@ -472,6 +472,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     </div>
 
     <h4>Supertrend</h4>
+    <div class="row">Calculation mode <select data-src="st"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
     <div class="row">Source
       <select id="stSource"><option value="close" selected>Close</option><option value="hl2">HL2</option></select>
     </div>
@@ -488,6 +489,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
 
 
     <h4>EMA (trend)</h4>
+    <div class="row">Calculation mode <select data-src="ema"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Up to 4 EMA lines — untick "On" to hide a line without losing its period/color.</div>
     <div class="row">EMA 1 On <input type="checkbox" id="ema0On" checked></div>
     <div class="row">EMA 1 Period <input type="number" id="ema0Period" value="9" min="0" step="1"></div>
@@ -522,10 +524,15 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Supertrend signal size <input type="number" id="stSigSize" value="1.1" min="0.5" max="4" step="0.1"></div>
     <div class="row">Signal animation (EMA + Supertrend) <input type="checkbox" id="sigAnim" checked></div>
     <div class="row">Keep bouncing the latest signal <input type="checkbox" id="sigPulse" checked></div>
+    <h4>Ichimoku</h4>
+    <div class="row">Calculation mode <select data-src="ichi"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
     <div id="ichiSection"></div>
+    <h4>SuperIchi</h4>
+    <div class="row">Calculation mode <select data-src="sich"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
     <div id="sichSection"></div>
 
     <h4>ZLEMA + Kalman</h4>
+    <div class="row">Calculation mode <select data-src="zlk"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Separate from the EMA lines, so you can show both together. Price is smoothed with a Kalman filter, then a zero-lag EMA is taken on the bricks. Turn it on from the 📊 Indicators menu. Period 0 hides a line.</div>
     <div class="row">ZLEMA 1 On <input type="checkbox" id="zlk0On" checked></div>
     <div class="row">ZLEMA 1 Period <input type="number" id="zlk0Period" value="21" min="0" step="1"></div>
@@ -1654,12 +1661,41 @@ function ichiSet(kind, k, field, val){
   saveLayout(); Render.draw();
 }
 // builds one indicator's whole settings block (parameters, component looks, cross signals) into #ichiSection / #sichSection
+const hiOf = b => b.isCandle ? b.h : Math.max(b.o, b.c);
+const loOf = b => b.isCandle ? b.l : Math.min(b.o, b.c);
+function bindSourceToggles(){
+  Alerts.load(); Alerts.migrate();
+  ['alStFlip','alEmaCross','alIchiCross','alSichCross'].forEach(id => { const el = document.getElementById(id), r = el && (el.closest('label') || el.parentElement); if (r) r.style.display = 'none'; });
+  document.querySelectorAll('[data-src]').forEach(el => {
+    buildSourceExtras(el);
+    el.value = state.settings['src_'+el.dataset.src] || 'renko';
+    el.onchange = () => { state.settings['src_'+el.dataset.src] = el.value; saveLayout(); Indicators.recompute(); Render.draw(); };
+  });
+}
+function alertItems(key){
+  if (key === 'st') return [['buy','Flip BUY'],['sell','Flip SELL'],['px','Price × line']];
+  if (key === 'ema') return state.indicators.ema.map((l,i) => ['px'+i,'Price × EMA line '+(i+1)]).concat([['x','EMA 1 × EMA 2']]);
+  if (key === 'zlk') return state.indicators.zlk.map((l,i) => ['px'+i,'Price × ZLEMA '+(i+1)]);
+  return [['tk','Tenkan × Kijun'],['tenkan','Price × Tenkan'],['kijun','Price × Kijun'],['spanA','Price × Span A'],['spanB','Price × Span B'],['cloud','Cloud colour change'],['chikou','Chikou × price']];
+}
+function buildSourceExtras(sel){
+  const key = sel.dataset.src, row = sel.closest('.row'), tfs = ['1m','3m','5m','15m','30m','1h','2h','4h','6h','12h','1d'].filter(t => CFG.tfMs[t]).map(t => '<option value="'+t+'">'+t+'</option>').join('');
+  const A = Alerts.cfg.comp = Alerts.cfg.comp || {};
+  const box = document.createElement('div');
+  box.innerHTML = '<div class="row">Timeframe (Candles mode) <select><option value="">Chart TF</option>' + tfs + '</select></div>' +
+    alertItems(key).map(([id,name]) => '<div class="row">🔔 ' + name + ' <input type="checkbox" data-al="' + key+':'+id + '"' + (A[key+':'+id] ? ' checked' : '') + '></div>').join('');
+  const tf = box.querySelector('select'); tf.value = state.settings['tf_'+key] || '';
+  tf.onchange = () => { state.settings['tf_'+key] = tf.value; saveLayout(); Indicators.recompute(); Render.draw(); };
+  box.querySelectorAll('[data-al]').forEach(el => el.onchange = () => { A[el.dataset.al] = el.checked; Alerts.ready = false; Alerts.seen.clear(); Alerts.save(); Alerts.unlockAudio(); });
+  // rows ko section me seedha rakho taaki settings search kaam kare
+  row.after(...box.children);
+}
 function buildIchiSection(kind){
   const K = ICHI_KIND[kind], box = document.getElementById(K.pre + 'Section'); if (!box) return;
   const S = state.settings, src = document.getElementById('emaBuySym'), symOpts = src ? src.innerHTML : '<option value="triangle">▲ Triangle</option>';
   const opt = (v, cur) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + v + '</option>';
   const names = { tenkan:'Tenkan (conversion)', kijun:'Kijun (base)', spanA:'Span A', spanB:'Span B', chikou:'Chikou (lagging)' };
-  let h = '<h4>' + K.title + '</h4>';
+  let h = '';
   for (const p of K.params) h += '<div class="row">' + p[1] + ' <input type="number" data-p="' + p[0] + '" min="' + p[3] + '" max="' + p[4] + '" step="' + p[5] + '" value="' + ichiP(kind, p[0]) + '"></div>';
   for (const k of Object.keys(names)){
     const c = ichiCfg(k, kind);
@@ -1761,15 +1797,15 @@ const Indicators = {
     // after the O(n^2) fix: every indicator (Ichimoku, SuperIchi, Kalman/ZLEMA, Reversal
     // Zones, Breakout Stats) was being recomputed on every tick regardless of whether it
     // was even visible. With everything off except Supertrend, this now does almost nothing.
-    if (ind.emaOn){ this.computeEMA(c); this.computeEMAOnRenkoBricks(state.classicRenkoBricks); }
+    if (ind.emaOn){ this.computeEMA(c); this.fromSource('ema','computeEMAOnRenkoBricks','emaRenko'); }
     if (ind.zlema) this.computeKalmanZlema(c);
-    if (ind.zlkOn) this.computeZlkOnRenkoBricks(state.classicRenkoBricks);
-    if (ind.ichimoku){ this.computeIchimoku(c); this.computeIchimokuOnRenkoBricks(state.classicRenkoBricks); }
-    if (ind.superIchi) this.computeSuperIchiOnRenkoBricks(state.classicRenkoBricks);
+    if (ind.zlkOn) this.fromSource('zlk','computeZlkOnRenkoBricks','zlkRenko');
+    if (ind.ichimoku){ this.computeIchimoku(c); this.fromSource('ichi','computeIchimokuOnRenkoBricks','ichimokuRenko'); }
+    if (ind.superIchi) this.fromSource('sich','computeSuperIchiOnRenkoBricks','superIchiRenko');
     if (ind.supertrend){
       this.atr = atrSeries(c, 14);
       this.computeSupertrend(c);
-      this.computeSupertrendOnRenkoBricks(state.classicRenkoBricks);
+      this.fromSource('st','computeSupertrendOnRenkoBricks','supertrendRenko');
     }
     if (ind.reversalZones) this.computeReversalZones(c);
     if (ind.breakoutStats) this.computeBreakoutStats(c);
@@ -1783,6 +1819,31 @@ const Indicators = {
   // first brick whose time crosses a boundary that the previous brick hadn't reached yet —
   // so it still works correctly even if several boundaries are skipped between two bricks
   // (e.g. low activity periods) or several bricks land in the same minute.
+  // Candle mode: time candles par calculate karo, phir har brick ke time wali value uthao
+  tfCache: {},
+  tfCandles(tf){
+    if (!tf || tf === state.tf) return state.candles;
+    const id = state.symbol+'|'+tf, e = this.tfCache[id] = this.tfCache[id] || { data:[], at:0, busy:false };
+    if (!e.busy && Date.now() - e.at > 60000){
+      e.busy = true;
+      fetchHistorical(state.symbol, tf)
+        .then(r => { e.data = r.candles; e.at = Date.now(); e.busy = false; this.recompute(); Render.draw(); })
+        .catch(err => { console.error(err); e.at = Date.now(); e.busy = false; });
+    }
+    return e.data;
+  },
+  fromSource(key, fn, out){
+    const bricks = state.classicRenkoBricks;
+    if (state.settings['src_'+key] !== 'candle' || !bricks.length) return this[fn](bricks);
+    const c = this.tfCandles(state.settings['tf_'+key]);
+    this[fn](c.map(k => ({ t:k.t, o:k.o, h:k.h, l:k.l, c:k.c, isCandle:true })));
+    let i = -1;
+    const idx = bricks.map(b => { while (i+1 < c.length && c[i+1].t <= b.t) i++; return i - 1; });
+    const map = v => Array.isArray(v) ? (v.length === c.length ? idx.map(j => j < 0 ? null : v[j]) : v.map(map))
+      : (v && typeof v === 'object') ? Object.fromEntries(Object.entries(v).map(([k,x]) => [k, map(x)])) : v;
+    this[out] = map(this[out]);
+  },
+
   computeSessionBreaks(bricks){
     this.sessionBreaks = [];
     if (!bricks.length) return;
@@ -1855,7 +1916,7 @@ const Indicators = {
     this.zlkRenko = [];
     if (!bricks.length) return;
     const closes = bricks.map(b=>b.c);
-    const kal = kalmanSeries(closes, bricks.map(b=>Math.max(b.o,b.c)), bricks.map(b=>Math.min(b.o,b.c)));
+    const kal = kalmanSeries(closes, bricks.map(b=>hiOf(b)), bricks.map(b=>loOf(b)));
     state.indicators.zlk.forEach((line, i)=>{
       if (line.on === false || !line.period || line.period<=0){ this.zlkRenko[i] = null; return; }
       this.zlkRenko[i] = zlemaSeries(kal, line.period);
@@ -1916,7 +1977,7 @@ const Indicators = {
   computeIchimokuOnRenkoBricks(bricks){
     const n = bricks.length, P = ichiP('classic','ichiConv'), B = ichiP('classic','ichiBase'), SB = ichiP('classic','ichiSpanB');
     const hi = new Array(n), lo = new Array(n), cl = new Array(n);
-    for (let i=0;i<n;i++){ const b = bricks[i]; hi[i] = Math.max(b.o, b.c); lo[i] = Math.min(b.o, b.c); cl[i] = b.c; }
+    for (let i=0;i<n;i++){ const b = bricks[i]; hi[i] = hiOf(b); lo[i] = loOf(b); cl[i] = b.c; }
     const mid = (i, len) => {
       if (i < len-1) return null;
       let h = -Infinity, l = Infinity;
@@ -1932,7 +1993,7 @@ const Indicators = {
   },
   // ---- SuperIchi on Renko bricks (LuxAlgo: Tenkan / Kijun / Span B are ATR-trailing averages; Span A = avg(Kijun, Tenkan)) ----
   computeSuperIchiOnRenkoBricks(bricks){
-    const n = bricks.length, synth = bricks.map(b => ({ h: Math.max(b.o, b.c), l: Math.min(b.o, b.c), c: b.c }));
+    const n = bricks.length, synth = bricks.map(b => ({ h: hiOf(b), l: loOf(b), c: b.c }));
     const tenkan = superIchiAvg(synth, ichiP('super','sichTenkanLen'), ichiP('super','sichTenkanMult'));
     const kijun  = superIchiAvg(synth, ichiP('super','sichKijunLen'),  ichiP('super','sichKijunMult'));
     const spanB  = superIchiAvg(synth, ichiP('super','sichSpanBLen'),  ichiP('super','sichSpanBMult'));
@@ -1979,7 +2040,7 @@ const Indicators = {
   // line onto the price-based brick x-axis (that mapping caused the odd diagonal jumps).
   computeSupertrendOnRenkoBricks(bricks){
     if (!bricks.length){ this.supertrendRenko = { line:[], dir:[] }; return; }
-    const synth = bricks.map(b => ({ h: Math.max(b.o,b.c), l: Math.min(b.o,b.c), c: b.c }));
+    const synth = bricks.map(b => ({ h: hiOf(b), l: loOf(b), c: b.c }));
     this.supertrendRenko = this.supertrendCore(synth, state.settings.stPeriod, state.settings.stMult, state.settings.stSource);
   },
 
@@ -4339,7 +4400,7 @@ function syncUIFromState(){
   document.getElementById('btnST').classList.toggle('active', !!state.indicators.supertrend);
   document.getElementById('btnEMA').classList.toggle('active', !!state.indicators.emaOn);
   document.getElementById('btnICHI').classList.toggle('active', !!state.indicators.ichimoku);
-  try{ buildIchiSection('classic'); buildIchiSection('super'); }catch(e){ console.error(e); }
+  try{ buildIchiSection('classic'); buildIchiSection('super'); bindSourceToggles(); }catch(e){ console.error(e); }
   document.getElementById('btnSICH').classList.toggle('active', !!state.indicators.superIchi);
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   const map = { rlMode:'rlMode', rlSize:'rlSize',
@@ -4529,13 +4590,57 @@ const Alerts = {
     });
     if (changed){ this.save(); this.renderList(); this.refreshBell(); }
   },
+  migrate(){
+    const c = this.cfg, A = c.comp = c.comp || {};
+    for (const [old, ids] of [['stFlip',['st:buy','st:sell']],['emaCross',['ema:x']],['ichiCross',['ichi:tk']],['sichCross',['sich:tk']]]){
+      if (c[old]) ids.forEach(id => A[id] = true);
+      c[old] = false;
+    }
+    this.save();
+  },
   fmtP(v){ return Render.axisFmt(v); },
+  compSignals(bricks, n, found){
+    const on = this.cfg.comp || {}, ind = state.indicators, I = Indicators, close = i => bricks[i] && bricks[i].c;
+    const cross = (id, name, a, b, only) => {
+      if (!on[id]) return;
+      for (let i=Math.max(1,n-3); i<n; i++){
+        const v = [a(i-1), b(i-1), a(i), b(i)]; if (v.some(x => x == null)) continue;
+        const d = v[0]-v[1] <= 0 && v[2]-v[3] > 0 ? 1 : v[0]-v[1] >= 0 && v[2]-v[3] < 0 ? -1 : 0;
+        if (!d || (only && d !== only)) continue;
+        found.push({ key:`${id}|${bricks[i].t}|${bricks[i].c}`, title:`${name} ${d>0?'UP':'DOWN'}`, body:`${displaySymbol(state.symbol)} @ ${this.fmtP(bricks[i].c)}` });
+      }
+    };
+    const at = (arr, shift=0) => i => arr ? arr[i-shift] : null;
+    if (ind.supertrend){
+      const st = I.supertrendRenko, dir = i => st.dir[i];
+      cross('st:buy', 'Supertrend BUY', dir, () => 0, 1);
+      cross('st:sell', 'Supertrend SELL', dir, () => 0, -1);
+      cross('st:px', 'Price × Supertrend', close, at(st.line));
+    }
+    if (ind.emaOn){
+      const line = k => at(ind.ema[k] && ind.ema[k].on !== false ? I.emaRenko[ind.ema[k].period] : null);
+      ind.ema.forEach((l,k) => cross('ema:px'+k, 'Price × EMA '+l.period, close, line(k)));
+      cross('ema:x', 'EMA cross', line(0), line(1));
+    }
+    if (ind.zlkOn) ind.zlk.forEach((l,k) => cross('zlk:px'+k, 'Price × ZLEMA '+l.period, close, at(I.zlkRenko[k])));
+    for (const [key, flag, data, label] of [['ichi','ichimoku','ichimokuRenko','Ichimoku'],['sich','superIchi','superIchiRenko','SuperIchi']]){
+      const d = I[data]; if (!ind[flag] || !d) continue;
+      cross(key+':tk', label+' TK cross', at(d.tenkan), at(d.kijun));
+      cross(key+':tenkan', label+' price × Tenkan', close, at(d.tenkan));
+      cross(key+':kijun', label+' price × Kijun', close, at(d.kijun));
+      cross(key+':spanA', label+' price × Span A', close, at(d.spanA, d.disp));
+      cross(key+':spanB', label+' price × Span B', close, at(d.spanB, d.disp));
+      cross(key+':cloud', label+' cloud', at(d.spanA), at(d.spanB));
+      cross(key+':chikou', label+' Chikou × price', at(d.close), i => close(i-d.disp));
+    }
+  },
   checkSignals(){
-    if (!this.cfg.stFlip && !this.cfg.emaCross && !this.cfg.ichiCross && !this.cfg.sichCross) return;
+    if (!this.cfg.stFlip && !this.cfg.emaCross && !this.cfg.ichiCross && !this.cfg.sichCross && !Object.values(this.cfg.comp||{}).some(Boolean)) return;
     const bricks = state.classicRenkoBricks, n = bricks.length; if (n < 4) return;
     const ctxKey = state.symbol + '|' + state.tf;
     if (ctxKey !== this.ctxKey){ this.ctxKey = ctxKey; this.ready = false; this.seen.clear(); }
     const ind = state.indicators, found = [];
+    this.compSignals(bricks, n, found);
     if (this.cfg.stFlip && ind.supertrend){
       const dir = Indicators.supertrendRenko.dir;
       for (let i=Math.max(1,n-3); i<n; i++){
@@ -4590,7 +4695,7 @@ const Alerts = {
   },
   refreshBell(){
     const b = document.getElementById('btnAlerts'); if (!b) return;
-    b.classList.toggle('active', this.cfg.stFlip || this.cfg.emaCross || this.cfg.ichiCross || this.cfg.sichCross || this.prices.length > 0);
+    b.classList.toggle('active', Object.values(this.cfg.comp||{}).some(Boolean) || this.cfg.stFlip || this.cfg.emaCross || this.cfg.ichiCross || this.cfg.sichCross || this.prices.length > 0);
   },
   renderList(){
     const box = document.getElementById('alertList'); if (!box) return;
