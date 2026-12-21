@@ -527,6 +527,8 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Tenkan mult <input type="number" id="ichiTenkanMult" value="2" min="0.1" max="20" step="0.1"></div>
     <div class="row">Kijun period <input type="number" id="ichiKijunLen" value="26" min="1" max="300"></div>
     <div class="row">Kijun mult <input type="number" id="ichiKijunMult" value="4" min="0.1" max="20" step="0.1"></div>
+    <div class="row">Cloud type <select id="ichiCloudMode"><option value="classic">Classic (high / low)</option><option value="super">SuperIchi (ATR × multiplier)</option></select></div>
+    <div class="row">Cloud: Span B mult (SuperIchi) <input type="number" id="ichiSpanBMult" value="6" min="0.1" max="20" step="0.1"></div>
     <div class="row">Cloud: conversion length <input type="number" id="ichiConv" value="9" min="1" max="200"></div>
     <div class="row">Cloud: base length <input type="number" id="ichiBase" value="26" min="1" max="200"></div>
     <div class="row">Cloud: Span B length <input type="number" id="ichiSpanB" value="52" min="1" max="300"></div>
@@ -742,7 +744,7 @@ const state = {
     emaSignalOn: true,                                 // BUY / SELL markers where EMA 1 crosses EMA 2
     sigAnim: true, sigPulse: true, sigSize: 1.5, stSigSize: 1.1,                     // signal marker animation / live-signal pulse
     ichiConv: 9, ichiBase: 26, ichiSpanB: 52, ichiDisplacement: 26,
-    ichiMode: 'super', ichiTenkanLen: 9, ichiTenkanMult: 2, ichiKijunLen: 26, ichiKijunMult: 4, // Tenkan/Kijun lines: SuperIchi (ATR x multiplier) or classic
+    ichiCloudMode: 'classic', ichiSpanBMult: 6, ichiMode: 'super', ichiTenkanLen: 9, ichiTenkanMult: 2, ichiKijunLen: 26, ichiKijunMult: 4, // Tenkan/Kijun lines: SuperIchi (ATR x multiplier) or classic
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
     rzLevelExtend: 10,                                 // levelExtend — how many bars the core/outer boxes extend right
     stPeriod: 10, stMult: 3.0, stSource: 'close',       // classic Supertrend defaults
@@ -1669,26 +1671,39 @@ function buildIchiUI(){
   if (rs) rs.onclick = () => { state.indicators.ichiStyle = null; saveLayout(); buildIchiUI(); Render.draw(); };
 }
 
-/* SuperIchi component (LuxAlgo-style): an ATR trailing band (Supertrend engine) whose running max/min restart
-   whenever the trend flips; the component is the average of that max and min. `mult` is the ATR multiplier. */
+/* SuperIchi component — line-by-line port of LuxAlgo's `avg(src, length, mult)` (Pine v5):
+     atr = ta.atr(length)*mult; up = hl2+atr; dn = hl2-atr
+     upper := src[1] < upper[1] ? min(up, upper[1]) : up ;  lower := src[1] > lower[1] ? max(dn, lower[1]) : dn
+     os := src > upper ? 1 : src < lower ? 0 : os[1] ;  spt = os == 1 ? lower : upper
+     max := cross(src,spt) ? max(src,max[1]) : os == 1 ? max(src,max[1]) : spt
+     min := cross(src,spt) ? min(src,min[1]) : os == 0 ? min(src,min[1]) : spt
+     result = (max + min) / 2
+   NaN plays the role of Pine's `na`; ta.atr is RMA seeded with the SMA of the first `length` true ranges, so the
+   line starts after `length` bricks exactly like on TradingView. `bars` need h / l / c (Renko brick: h = max(o,c), l = min(o,c)). */
 function superIchiAvg(bars, len, mult){
-  const n = bars.length, atr = atrSeries(bars, len), out = new Array(n).fill(null);
-  let upper = 0, lower = 0, os = 0, mx = 0, mn = 0, prevSrc = 0;
+  const n = bars.length, out = new Array(n).fill(null);
+  let sum = 0, atrPrev = NaN;
+  let upper = NaN, lower = NaN, os = NaN, mx = NaN, mn = NaN, prevSrc = NaN, prevSpt = NaN, prevClose = NaN;
   for (let i=0;i<n;i++){
-    const b = bars[i], src = b.c, hl2 = (b.h + b.l) / 2, a = atr[i] * mult;
-    const up = hl2 + a, dn = hl2 - a;
-    if (i === 0){ upper = up; lower = dn; os = 0; mx = src; mn = src; }
-    else {
-      const pUpper = upper, pLower = lower, pOs = os;
-      upper = prevSrc < pUpper ? Math.min(up, pUpper) : up;
-      lower = prevSrc > pLower ? Math.max(dn, pLower) : dn;
-      os = src > upper ? 1 : src < lower ? 0 : pOs;
-      const spt = os === 1 ? lower : upper, flip = os !== pOs;
-      mx = flip ? src : os === 1 ? Math.max(src, mx) : Math.min(spt, mx);
-      mn = flip ? src : os === 0 ? Math.min(src, mn) : Math.max(spt, mn);
-    }
-    prevSrc = src;
-    out[i] = (mx + mn) / 2;
+    const b = bars[i], src = b.c, hl2 = (b.h + b.l) / 2;
+    const tr = i === 0 ? b.h - b.l : Math.max(b.h - b.l, Math.abs(b.h - prevClose), Math.abs(b.l - prevClose));
+    prevClose = b.c;
+    let atr = NaN;
+    if (i < len - 1) sum += tr;
+    else if (i === len - 1){ sum += tr; atrPrev = sum / len; atr = atrPrev; }
+    else { atrPrev = (atrPrev * (len - 1) + tr) / len; atr = atrPrev; }
+    const a = atr * mult, up = hl2 + a, dn = hl2 - a;
+    const pUpper = upper, pLower = lower, pOs = os, pMx = mx, pMn = mn;
+    upper = prevSrc < pUpper ? Math.min(up, pUpper) : up;               // NaN comparisons are false, like na in Pine
+    lower = prevSrc > pLower ? Math.max(dn, pLower) : dn;
+    os = src > upper ? 1 : src < lower ? 0 : pOs;
+    const spt = os === 1 ? lower : upper;
+    const crossed = (src > spt && prevSrc <= prevSpt) || (src < spt && prevSrc >= prevSpt); // ta.cross(src, spt)
+    mx = crossed ? Math.max(src, pMx) : os === 1 ? Math.max(src, pMx) : spt;
+    mn = crossed ? Math.min(src, pMn) : os === 0 ? Math.min(src, pMn) : spt;
+    const v = (mx + mn) / 2;
+    out[i] = isFinite(v) ? v : null;
+    prevSrc = src; prevSpt = spt;
   }
   return out;
 }
@@ -1883,12 +1898,20 @@ const Indicators = {
       conv[i] = mid(i, P); base[i] = mid(i, B); spanB[i] = mid(i, SB);
       spanA[i] = (conv[i] != null && base[i] != null) ? (conv[i] + base[i]) / 2 : null;
     }
-    // Tenkan / Kijun lines: SuperIchi (ATR x multiplier) or classic high/low midpoints. The cloud always uses the classic values above.
+    // Tenkan / Kijun lines: SuperIchi (ATR x multiplier) or classic high/low midpoints.
+    // Cloud: classic (above), or SuperIchi as in the original LuxAlgo script (Span A = avg(Kijun, Tenkan), Span B = its own SuperIchi line).
     let tenkan = conv, kijun = base;
-    if (S.ichiMode !== 'classic' && n){
+    const wantSuperLines = S.ichiMode !== 'classic', wantSuperCloud = S.ichiCloudMode === 'super';
+    if ((wantSuperLines || wantSuperCloud) && n){
       const synth = bricks.map(b => ({ h: Math.max(b.o, b.c), l: Math.min(b.o, b.c), c: b.c }));
-      tenkan = superIchiAvg(synth, S.ichiTenkanLen || 9, S.ichiTenkanMult || 2);
-      kijun  = superIchiAvg(synth, S.ichiKijunLen || 26, S.ichiKijunMult || 4);
+      const tS = superIchiAvg(synth, S.ichiTenkanLen || 9, S.ichiTenkanMult || 2);
+      const kS = superIchiAvg(synth, S.ichiKijunLen || 26, S.ichiKijunMult || 4);
+      if (wantSuperLines){ tenkan = tS; kijun = kS; }
+      if (wantSuperCloud){
+        for (let i=0;i<n;i++) spanA[i] = (tS[i] != null && kS[i] != null) ? (tS[i] + kS[i]) / 2 : null;
+        const sb = superIchiAvg(synth, SB, S.ichiSpanBMult || 6);
+        for (let i=0;i<n;i++) spanB[i] = sb[i];
+      }
     }
     this.ichimokuRenko = { conv, base, spanA, spanB, tenkan, kijun, close: cl, disp: (S.ichiDisplacement || 26) - 1 };
   },
@@ -3901,11 +3924,12 @@ function bindUI(){
   // ---- fill between EMA 1 & EMA 2 ----
   const fOn = document.getElementById('emaFillOn'), fOp = document.getElementById('emaFillOpacity');
   if (fOn) fOn.onchange = ()=>{ state.settings.emaFillOn = fOn.checked; saveLayout(); Render.draw(); };
-  { const ints = { ichiConv:9, ichiBase:26, ichiSpanB:52, ichiTenkanLen:9, ichiKijunLen:26, ichiDisplacement:26 }, mults = { ichiTenkanMult:2, ichiKijunMult:4 };
+  { const ints = { ichiConv:9, ichiBase:26, ichiSpanB:52, ichiTenkanLen:9, ichiKijunLen:26, ichiDisplacement:26 }, mults = { ichiTenkanMult:2, ichiKijunMult:4, ichiSpanBMult:6 };
     const upd = ()=>{ saveLayout(); Indicators.recompute(); Render.draw(); };
     for (const k in ints){ const el = document.getElementById(k); if (el) el.onchange = ()=>{ state.settings[k] = Math.max(1, Math.min(300, parseInt(el.value) || ints[k])); upd(); }; }
     for (const k in mults){ const el = document.getElementById(k); if (el) el.onchange = ()=>{ state.settings[k] = Math.max(0.1, Math.min(20, parseFloat(el.value) || mults[k])); upd(); }; }
-    const md = document.getElementById('ichiMode'); if (md) md.onchange = ()=>{ state.settings.ichiMode = md.value; upd(); }; }
+    const md = document.getElementById('ichiMode'); if (md) md.onchange = ()=>{ state.settings.ichiMode = md.value; upd(); };
+    const mc = document.getElementById('ichiCloudMode'); if (mc) mc.onchange = ()=>{ state.settings.ichiCloudMode = mc.value; upd(); }; }
   { const z2 = document.getElementById('stSigSize'); if (z2) z2.onchange = ()=>{ state.settings.stSigSize = Math.max(0.5, Math.min(4, parseFloat(z2.value) || 1.1)); saveLayout(); Render.draw(); }; }
   { const z = document.getElementById('sigSize'); if (z) z.onchange = ()=>{ state.settings.sigSize = Math.max(0.5, Math.min(4, parseFloat(z.value) || 1.5)); saveLayout(); Render.draw(); }; }
   { const a = document.getElementById('sigAnim'), b = document.getElementById('sigPulse');
@@ -4278,7 +4302,7 @@ function syncUIFromState(){
   document.getElementById('btnEMA').classList.toggle('active', !!state.indicators.emaOn);
   document.getElementById('btnICHI').classList.toggle('active', !!state.indicators.ichimoku);
   try{ buildIchiUI(); }catch(e){ console.error(e); }
-  { const m = { ichiConv:9, ichiBase:26, ichiSpanB:52, ichiTenkanLen:9, ichiTenkanMult:2, ichiKijunLen:26, ichiKijunMult:4, ichiDisplacement:26 }; for (const k in m){ const el = document.getElementById(k); if (el) el.value = state.settings[k] || m[k]; } const md = document.getElementById('ichiMode'); if (md) md.value = state.settings.ichiMode === 'classic' ? 'classic' : 'super'; }
+  { const m = { ichiConv:9, ichiBase:26, ichiSpanB:52, ichiTenkanLen:9, ichiTenkanMult:2, ichiKijunLen:26, ichiKijunMult:4, ichiSpanBMult:6, ichiDisplacement:26 }; for (const k in m){ const el = document.getElementById(k); if (el) el.value = state.settings[k] || m[k]; } const md = document.getElementById('ichiMode'); if (md) md.value = state.settings.ichiMode === 'classic' ? 'classic' : 'super'; const mc = document.getElementById('ichiCloudMode'); if (mc) mc.value = state.settings.ichiCloudMode === 'super' ? 'super' : 'classic'; }
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   const map = { rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
@@ -4596,7 +4620,7 @@ const BUILTIN_PRESETS = {
   'Scalping 1s': { tf:'1s',  settings:{ boxMode:'auto', boxDivisor:46, stPeriod:7,  stMult:2 } },
   'Swing 15m':   { tf:'15m', settings:{ boxMode:'auto', boxDivisor:18, stPeriod:10, stMult:3 } }
 };
-const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','sigAnim','sigPulse','sigSize','stSigSize','ichiConv','ichiBase','ichiSpanB','ichiMode','ichiTenkanLen','ichiTenkanMult','ichiKijunLen','ichiKijunMult','ichiDisplacement','lineWidth','lineStyle'];
+const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','sigAnim','sigPulse','sigSize','stSigSize','ichiConv','ichiBase','ichiSpanB','ichiMode','ichiCloudMode','ichiSpanBMult','ichiTenkanLen','ichiTenkanMult','ichiKijunLen','ichiKijunMult','ichiDisplacement','lineWidth','lineStyle'];
 const PRESET_KEY = 'rt_presets_v1';
 function loadUserPresets(){ try{ return JSON.parse(localStorage.getItem(PRESET_KEY)||'{}') || {}; }catch(e){ return {}; } }
 function saveUserPresets(o){ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){} }
