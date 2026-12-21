@@ -418,6 +418,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
       <div id="indicatorDropdown" class="dropdown-panel hidden">
         <button class="chip-btn active" id="btnST">Supertrend</button>
         <button class="chip-btn" id="btnEMA">EMA</button>
+        <button class="chip-btn" id="btnICHI">Ichimoku</button>
         <button class="chip-btn" id="btnZLK">ZLEMA (Kalman)</button>
         <button class="chip-btn" id="btnSessionBreaks">Sessions</button>
       </div>
@@ -520,6 +521,10 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Supertrend signal size <input type="number" id="stSigSize" value="1.1" min="0.5" max="4" step="0.1"></div>
     <div class="row">Signal animation (EMA + Supertrend) <input type="checkbox" id="sigAnim" checked></div>
     <div class="row">Keep bouncing the latest signal <input type="checkbox" id="sigPulse" checked></div>
+    <h4>Ichimoku (on Renko bricks)</h4>
+    <div class="row">Tenkan (conversion) <input type="number" id="ichiConv" value="9" min="1" max="200"></div>
+    <div class="row">Kijun (base) <input type="number" id="ichiBase" value="26" min="1" max="200"></div>
+    <div class="row">Span B <input type="number" id="ichiSpanB" value="52" min="1" max="300"></div>
 
     <h4>ZLEMA + Kalman</h4>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Separate from the EMA lines, so you can show both together. Price is smoothed with a Kalman filter, then a zero-lag EMA is taken on the bricks. Turn it on from the 📊 Indicators menu. Period 0 hides a line.</div>
@@ -1607,6 +1612,7 @@ const Indicators = {
   emaRenko: {},   // period -> array (Renko-brick-close-based)
   kalmanZlema: { kv1:[], kv2:[], kv3:[], zlema:[], color:[] },
   ichimoku: { conv:[], base:[], spanA:[], spanB:[] },
+  ichimokuRenko: { conv:[], base:[], spanA:[], spanB:[], close:[], disp:25 }, // brick-based Ichimoku
   supertrend: { line:[], dir:[] },
   supertrendRenko: { line:[], dir:[] },
   reversalZones: { events:[], status:'idle', lastType:null, lastPrice:null, lastBar:null },
@@ -1625,7 +1631,7 @@ const Indicators = {
     if (ind.emaOn){ this.computeEMA(c); this.computeEMAOnRenkoBricks(state.classicRenkoBricks); }
     if (ind.zlema) this.computeKalmanZlema(c);
     if (ind.zlkOn) this.computeZlkOnRenkoBricks(state.classicRenkoBricks);
-    if (ind.ichimoku) this.computeIchimoku(c);
+    if (ind.ichimoku){ this.computeIchimoku(c); this.computeIchimokuOnRenkoBricks(state.classicRenkoBricks); }
     if (ind.supertrend){
       this.atr = atrSeries(c, 14);
       this.computeSupertrend(c);
@@ -1768,6 +1774,29 @@ const Indicators = {
     }
     // Pine offset=ichi_displacement-1 (offset is 0-based bar shift), default displacement=26 -> offset 25
     this.ichimoku = { conv, base, spanA, spanB, displacement: (state.settings.ichiDisplacement||26) - 1 };
+  },
+
+  // ---- Ichimoku on Renko bricks ----
+  // Works on the bricks themselves (brick high = max(open,close), low = min(open,close)), one value per
+  // brick, so Tenkan/Kijun/Kumo move brick-to-brick like the other Renko-native indicators.
+  // Leading spans are shifted forward and the lagging span (brick close) back by displacement-1 bricks.
+  computeIchimokuOnRenkoBricks(bricks){
+    const n = bricks.length, S = state.settings;
+    const P = S.ichiConv || 9, B = S.ichiBase || 26, SB = S.ichiSpanB || 52;
+    const hi = new Array(n), lo = new Array(n), cl = new Array(n);
+    for (let i=0;i<n;i++){ const b = bricks[i]; hi[i] = Math.max(b.o, b.c); lo[i] = Math.min(b.o, b.c); cl[i] = b.c; }
+    const mid = (i, len) => {
+      if (i < len-1) return null;
+      let h = -Infinity, l = Infinity;
+      for (let k=i-len+1;k<=i;k++){ if (hi[k] > h) h = hi[k]; if (lo[k] < l) l = lo[k]; }
+      return (h + l) / 2;
+    };
+    const conv = new Array(n), base = new Array(n), spanA = new Array(n), spanB = new Array(n);
+    for (let i=0;i<n;i++){
+      conv[i] = mid(i, P); base[i] = mid(i, B); spanB[i] = mid(i, SB);
+      spanA[i] = (conv[i] != null && base[i] != null) ? (conv[i] + base[i]) / 2 : null;
+    }
+    this.ichimokuRenko = { conv, base, spanA, spanB, close: cl, disp: (S.ichiDisplacement || 26) - 1 };
   },
 
   // ---- Classic Supertrend (ATR bands + trailing flip) ----
@@ -2332,6 +2361,7 @@ const Render = {
       this.drawRenko(ctx, visible, startIdx, xToPx, yToPx, renderPxPerBar);
       if (ghost && endIdx >= series.length-1) this.drawGhostBrick(ctx, ghost, series.length, xToPx, yToPx, renderPxPerBar);
       if (state.renkoOverlay) this.drawPriceLineOnRenko(ctx, visible, startIdx, xToPx, yToPx);
+      if (state.indicators.ichimoku) Overlays.drawIchimokuOnRenko(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.emaOn) Overlays.drawEMAOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.zlkOn) Overlays.drawZlkOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) Overlays.drawSupertrendOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
@@ -3099,6 +3129,47 @@ const Overlays = {
     }
   },
 
+  // Ichimoku on Renko bricks: Kumo cloud (shifted forward), Tenkan, Kijun, Span A/B edges and the lagging span.
+  // Clipped to the plot area; the part of the cloud that lies in the future is visible by panning the chart left.
+  drawIchimokuOnRenko(ctx, startIdx, endIdx, xToPx, yToPx){
+    const I = Indicators.ichimokuRenko, n = I.conv.length; if (!n) return;
+    const disp = I.disp, plotR = Render.w - Render.padRight;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, Render.padTop, plotR, Render.h - Render.padTop - Render.padBottom); ctx.clip();
+    const fill = (pts, bull) => {
+      ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+      ctx.fillStyle = bull ? 'rgba(67,160,71,.18)' : 'rgba(239,83,80,.18)'; ctx.fill();
+    };
+    for (let s = Math.max(0, startIdx - disp - 1); s < n-1; s++){
+      const x0 = xToPx(s + disp), x1 = xToPx(s + 1 + disp);
+      if (x0 > plotR) break;
+      const a0 = I.spanA[s], b0 = I.spanB[s], a1 = I.spanA[s+1], b1 = I.spanB[s+1];
+      if (a0 == null || b0 == null || a1 == null || b1 == null) continue;
+      const ya0 = yToPx(a0), yb0 = yToPx(b0), ya1 = yToPx(a1), yb1 = yToPx(b1), d0 = a0 - b0, d1 = a1 - b1;
+      if ((d0 >= 0) === (d1 >= 0)) fill([[x0,ya0],[x1,ya1],[x1,yb1],[x0,yb0]], d0 >= 0);
+      else {
+        const t = d0 / (d0 - d1), xc = x0 + (x1 - x0) * t, yc = ya0 + (ya1 - ya0) * t;
+        fill([[x0,ya0],[xc,yc],[x0,yb0]], d0 >= 0);
+        fill([[xc,yc],[x1,ya1],[x1,yb1]], d1 >= 0);
+      }
+    }
+    const line = (arr, shift, color, w, dash) => {
+      ctx.beginPath(); let st = false;
+      for (let i = Math.max(0, startIdx - shift - 1); i < n; i++){
+        const v = arr[i]; if (v == null){ st = false; continue; }
+        const x = xToPx(i + shift); if (x > plotR + 2) break;
+        const y = yToPx(v); if (!st){ ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+    };
+    line(I.spanA, disp, 'rgba(67,160,71,.7)', 1);
+    line(I.spanB, disp, 'rgba(239,83,80,.7)', 1);
+    line(I.close, -disp, 'rgba(67,160,71,.9)', 1.2, [4, 3]); // lagging span
+    line(I.base, 0, '#e53935', 1.4);                          // Kijun (base)
+    line(I.conv, 0, '#2962ff', 1.4);                          // Tenkan (conversion)
+    ctx.restore();
+  },
+
   drawZlema(ctx, startIdx, endIdx, xToPx, yToPx){
     const { zlema, color } = Indicators.kalmanZlema;
     for (let i=startIdx;i<endIdx;i++){
@@ -3592,7 +3663,7 @@ function bindUI(){
     Render.draw();
   };
   document.addEventListener('click', ()=>{ indicatorDropdown.classList.add('hidden'); drawDropdown.classList.add('hidden'); });
-  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
+  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnICHI:'ichimoku', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
   Object.entries(toggleMap).forEach(([btnId,key])=>{
     const btn = document.getElementById(btnId);
     if (!btn) return;
@@ -3729,6 +3800,8 @@ function bindUI(){
   // ---- fill between EMA 1 & EMA 2 ----
   const fOn = document.getElementById('emaFillOn'), fOp = document.getElementById('emaFillOpacity');
   if (fOn) fOn.onchange = ()=>{ state.settings.emaFillOn = fOn.checked; saveLayout(); Render.draw(); };
+  { const dflt = { ichiConv:9, ichiBase:26, ichiSpanB:52 };
+    for (const k in dflt){ const el = document.getElementById(k); if (el) el.onchange = ()=>{ state.settings[k] = Math.max(1, Math.min(300, parseInt(el.value) || dflt[k])); saveLayout(); Indicators.recompute(); Render.draw(); }; } }
   { const z2 = document.getElementById('stSigSize'); if (z2) z2.onchange = ()=>{ state.settings.stSigSize = Math.max(0.5, Math.min(4, parseFloat(z2.value) || 1.1)); saveLayout(); Render.draw(); }; }
   { const z = document.getElementById('sigSize'); if (z) z.onchange = ()=>{ state.settings.sigSize = Math.max(0.5, Math.min(4, parseFloat(z.value) || 1.5)); saveLayout(); Render.draw(); }; }
   { const a = document.getElementById('sigAnim'), b = document.getElementById('sigPulse');
@@ -4099,6 +4172,8 @@ function syncUIFromState(){
   showBoxModeUI();
   document.getElementById('btnST').classList.toggle('active', !!state.indicators.supertrend);
   document.getElementById('btnEMA').classList.toggle('active', !!state.indicators.emaOn);
+  document.getElementById('btnICHI').classList.toggle('active', !!state.indicators.ichimoku);
+  { const m = { ichiConv:9, ichiBase:26, ichiSpanB:52 }; for (const k in m){ const el = document.getElementById(k); if (el) el.value = state.settings[k] || m[k]; } }
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   const map = { rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
@@ -4416,7 +4491,7 @@ const BUILTIN_PRESETS = {
   'Scalping 1s': { tf:'1s',  settings:{ boxMode:'auto', boxDivisor:46, stPeriod:7,  stMult:2 } },
   'Swing 15m':   { tf:'15m', settings:{ boxMode:'auto', boxDivisor:18, stPeriod:10, stMult:3 } }
 };
-const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','sigAnim','sigPulse','sigSize','stSigSize','lineWidth','lineStyle'];
+const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','sigAnim','sigPulse','sigSize','stSigSize','ichiConv','ichiBase','ichiSpanB','lineWidth','lineStyle'];
 const PRESET_KEY = 'rt_presets_v1';
 function loadUserPresets(){ try{ return JSON.parse(localStorage.getItem(PRESET_KEY)||'{}') || {}; }catch(e){ return {}; } }
 function saveUserPresets(o){ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){} }
