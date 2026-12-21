@@ -419,6 +419,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <button class="chip-btn active" id="btnST">Supertrend</button>
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnICHI">Ichimoku</button>
+        <button class="chip-btn" id="btnSICH">SuperIchi</button>
         <button class="chip-btn" id="btnZLK">ZLEMA (Kalman)</button>
         <button class="chip-btn" id="btnSessionBreaks">Sessions</button>
       </div>
@@ -521,19 +522,8 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Supertrend signal size <input type="number" id="stSigSize" value="1.1" min="0.5" max="4" step="0.1"></div>
     <div class="row">Signal animation (EMA + Supertrend) <input type="checkbox" id="sigAnim" checked></div>
     <div class="row">Keep bouncing the latest signal <input type="checkbox" id="sigPulse" checked></div>
-    <h4>Ichimoku (on Renko bricks)</h4>
-    <div class="row">Tenkan / Kijun lines <select id="ichiMode"><option value="super">SuperIchi (ATR × multiplier)</option><option value="classic">Classic (high / low)</option></select></div>
-    <div class="row">Tenkan period <input type="number" id="ichiTenkanLen" value="9" min="1" max="300"></div>
-    <div class="row">Tenkan mult <input type="number" id="ichiTenkanMult" value="2" min="0.1" max="20" step="0.1"></div>
-    <div class="row">Kijun period <input type="number" id="ichiKijunLen" value="26" min="1" max="300"></div>
-    <div class="row">Kijun mult <input type="number" id="ichiKijunMult" value="4" min="0.1" max="20" step="0.1"></div>
-    <div class="row">Cloud type <select id="ichiCloudMode"><option value="classic">Classic (high / low)</option><option value="super">SuperIchi (ATR × multiplier)</option></select></div>
-    <div class="row">Cloud: Span B mult (SuperIchi) <input type="number" id="ichiSpanBMult" value="6" min="0.1" max="20" step="0.1"></div>
-    <div class="row">Cloud: conversion length <input type="number" id="ichiConv" value="9" min="1" max="200"></div>
-    <div class="row">Cloud: base length <input type="number" id="ichiBase" value="26" min="1" max="200"></div>
-    <div class="row">Cloud: Span B length <input type="number" id="ichiSpanB" value="52" min="1" max="300"></div>
-    <div class="row">Displacement <input type="number" id="ichiDisplacement" value="26" min="1" max="100"></div>
-    <div id="ichiStyleBox"></div>
+    <div id="ichiSection"></div>
+    <div id="sichSection"></div>
 
     <h4>ZLEMA + Kalman</h4>
     <div style="font-size:11px; color:var(--muted); padding:2px 0 6px;">Separate from the EMA lines, so you can show both together. Price is smoothed with a Kalman filter, then a zero-lag EMA is taken on the bricks. Turn it on from the 📊 Indicators menu. Period 0 hides a line.</div>
@@ -716,7 +706,8 @@ const state = {
     emaOn: false,
     ema: [ { period:9, color:'#f5a623', on:true, width:1.3, style:'solid' }, { period:20, color:'#3b82f6', on:true, width:1.3, style:'solid' }, { period:50, color:'#a78bfa', on:true, width:1.3, style:'solid' }, { period:200, color:'#dc2626', on:true, width:1.3, style:'solid' } ],
     ichimoku: false,
-    ichiStyle: null, // per-component Ichimoku look; null = defaults (see ICHI_DEF)
+    ichiStyle: null, // classic Ichimoku: per-component look, null = defaults (see ICHI_LOOK)
+    superIchi: false, sichStyle: null, // SuperIchi: on/off + per-component look
     zlema: false,
     zlkOn: false,
     zlk: [ { period:21, color:'#00bcd4', on:true, width:1.6, style:'solid' }, { period:55, color:'#e91e63', on:true, width:1.6, style:'solid' } ],
@@ -744,7 +735,6 @@ const state = {
     emaSignalOn: true,                                 // BUY / SELL markers where EMA 1 crosses EMA 2
     sigAnim: true, sigPulse: true, sigSize: 1.5, stSigSize: 1.1,                     // signal marker animation / live-signal pulse
     ichiConv: 9, ichiBase: 26, ichiSpanB: 52, ichiDisplacement: 26,
-    ichiCloudMode: 'classic', ichiSpanBMult: 6, ichiMode: 'super', ichiTenkanLen: 9, ichiTenkanMult: 2, ichiKijunLen: 26, ichiKijunMult: 4, // Tenkan/Kijun lines: SuperIchi (ATR x multiplier) or classic
     rzPct: 0.015, rzAbs: 0.05, rzAtrMult: 2.8, rzAvgLen: 5, rzAtrLen: 5, // presetPct/presetATR/customAbs/avgLen/atrLen (Low preset)
     rzLevelExtend: 10,                                 // levelExtend — how many bars the core/outer boxes extend right
     stPeriod: 10, stMult: 3.0, stSource: 'close',       // classic Supertrend defaults
@@ -1617,58 +1607,98 @@ function lowestArr(vals, i, period){
   return m;
 }
 
-/* ---- Ichimoku component look (each component: on/off, colour, width, line style) ---- */
-const ICHI_DEF = {
-  tenkan: { on:true, color:'#2962ff', width:1.4, style:'solid'  },
-  kijun:  { on:true, color:'#e53935', width:1.4, style:'solid'  },
-  spanA:  { on:true, color:'#43a047', width:1,   style:'solid'  },
-  spanB:  { on:true, color:'#ef5350', width:1,   style:'solid'  },
-  chikou: { on:true, color:'#43a047', width:1.2, style:'dashed' },
-  cloud:  { on:true, up:'#43a047', down:'#ef5350', opacity:18 },
-  tkFill: { on:false, up:'#2962ff', down:'#e53935', opacity:15 } // area between Tenkan and Kijun
+/* ---- Ichimoku family: two independent indicators — classic Ichimoku and SuperIchi — each with its own
+   parameters, component looks (on/off, colour, width, line style), cloud, Tenkan-Kijun fill and cross signals ---- */
+const ICHI_LOOK = {
+  classic: {
+    tenkan: { on:true,  color:'#2962ff', width:1.4, style:'solid'  },
+    kijun:  { on:true,  color:'#e53935', width:1.4, style:'solid'  },
+    spanA:  { on:true,  color:'#43a047', width:1,   style:'solid'  },
+    spanB:  { on:true,  color:'#ef5350', width:1,   style:'solid'  },
+    chikou: { on:false, color:'#43a047', width:1.2, style:'dashed' },
+    cloud:  { on:true,  up:'#43a047', down:'#ef5350', opacity:18 },
+    tkFill: { on:false, up:'#2962ff', down:'#e53935', opacity:15 }
+  },
+  super: {
+    tenkan: { on:true,  color:'#2157f3', width:1.6, style:'solid' },
+    kijun:  { on:true,  color:'#ff5d00', width:1.6, style:'solid' },
+    spanA:  { on:false, color:'#26a69a', width:1,   style:'solid' },
+    spanB:  { on:false, color:'#ef5350', width:1,   style:'solid' },
+    chikou: { on:false, color:'#7b1fa2', width:1.2, style:'solid' },
+    cloud:  { on:true,  up:'#26a69a', down:'#ef5350', opacity:20 },
+    tkFill: { on:false, up:'#2157f3', down:'#ff5d00', opacity:15 }
+  }
 };
-const ICHI_LABEL = { tenkan:'Tenkan (conversion)', kijun:'Kijun (base)', spanA:'Span A', spanB:'Span B', chikou:'Chikou (lagging)' };
-function ichiCfg(k){ const st = (state.indicators.ichiStyle || {})[k] || {}; return Object.assign({}, ICHI_DEF[k], st); }
+// params: [settingsKey, label, default, min, max, step]
+const ICHI_KIND = {
+  classic: { title:'Ichimoku (classic, on Renko bricks)', label:'Ichimoku', flag:'ichimoku', styleKey:'ichiStyle', pre:'ichi', alert:'ichiCross',
+    params: [ ['ichiConv','Tenkan (conversion) length',9,1,300,1], ['ichiBase','Kijun (base) length',26,1,300,1], ['ichiSpanB','Span B length',52,1,300,1], ['ichiDisplacement','Displacement',26,1,100,1] ],
+    sig: { on:'ichiCrossOn', buy:'ichiBuyColor', sell:'ichiSellColor', bs:'ichiBuySym', ss:'ichiSellSym', size:'ichiSigSize', dBuy:'#2962ff', dSell:'#ff5d00' } },
+  super:   { title:'SuperIchi (ATR × multiplier, on Renko bricks)', label:'SuperIchi', flag:'superIchi', styleKey:'sichStyle', pre:'sich', alert:'sichCross',
+    params: [ ['sichTenkanLen','Tenkan period',9,1,300,1], ['sichTenkanMult','Tenkan mult',2,0.1,100,0.1], ['sichKijunLen','Kijun period',26,1,300,1], ['sichKijunMult','Kijun mult',4,0.1,100,0.1],
+              ['sichSpanBLen','Span B period',52,1,300,1], ['sichSpanBMult','Span B mult',6,0.1,100,0.1], ['sichDisplacement','Displacement',26,1,100,1] ],
+    sig: { on:'sichCrossOn', buy:'sichBuyColor', sell:'sichSellColor', bs:'sichBuySym', ss:'sichSellSym', size:'sichSigSize', dBuy:'#00bcd4', dSell:'#e91e63' } }
+};
+function ichiP(kind, key){
+  const d = ICHI_KIND[kind].params.find(p => p[0] === key), v = state.settings[key];
+  return (typeof v === 'number' && isFinite(v) && v > 0) ? v : (d ? d[2] : 0);
+}
+function ichiCfg(k, kind){ kind = kind || 'classic'; const st = (state.indicators[ICHI_KIND[kind].styleKey] || {})[k] || {}; return Object.assign({}, ICHI_LOOK[kind][k], st); }
 function hexRgba(hex, a){
   const h = String(hex || '#000').replace('#',''), f = h.length === 3 ? h.split('').map(c=>c+c).join('') : h.padEnd(6,'0');
   return 'rgba(' + parseInt(f.slice(0,2),16) + ',' + parseInt(f.slice(2,4),16) + ',' + parseInt(f.slice(4,6),16) + ',' + a + ')';
 }
-function ichiSet(k, field, val){
-  const st = state.indicators.ichiStyle = state.indicators.ichiStyle || {};
-  st[k] = Object.assign({}, ICHI_DEF[k], st[k] || {}); st[k][field] = val;
+function ichiSet(kind, k, field, val){
+  const sk = ICHI_KIND[kind].styleKey, st = state.indicators[sk] = state.indicators[sk] || {};
+  st[k] = Object.assign({}, ICHI_LOOK[kind][k], st[k] || {}); st[k][field] = val;
   saveLayout(); Render.draw();
 }
-// builds the per-component rows inside the settings panel (re-run whenever settings are synced)
-function buildIchiUI(){
-  const box = document.getElementById('ichiStyleBox'); if (!box) return;
+// builds one indicator's whole settings block (parameters, component looks, cross signals) into #ichiSection / #sichSection
+function buildIchiSection(kind){
+  const K = ICHI_KIND[kind], box = document.getElementById(K.pre + 'Section'); if (!box) return;
+  const S = state.settings, src = document.getElementById('emaBuySym'), symOpts = src ? src.innerHTML : '<option value="triangle">▲ Triangle</option>';
   const opt = (v, cur) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + v + '</option>';
-  let h = '';
-  for (const k of Object.keys(ICHI_LABEL)){
-    const c = ichiCfg(k);
-    h += '<div class="emaRow"><input type="checkbox" data-k="' + k + '" data-f="on"' + (c.on ? ' checked' : '') + '><span style="flex:1">' + ICHI_LABEL[k] + '</span>' +
+  const names = { tenkan:'Tenkan (conversion)', kijun:'Kijun (base)', spanA:'Span A', spanB:'Span B', chikou:'Chikou (lagging)' };
+  let h = '<h4>' + K.title + '</h4>';
+  for (const p of K.params) h += '<div class="row">' + p[1] + ' <input type="number" data-p="' + p[0] + '" min="' + p[3] + '" max="' + p[4] + '" step="' + p[5] + '" value="' + ichiP(kind, p[0]) + '"></div>';
+  for (const k of Object.keys(names)){
+    const c = ichiCfg(k, kind);
+    h += '<div class="emaRow"><input type="checkbox" data-k="' + k + '" data-f="on"' + (c.on ? ' checked' : '') + '><span style="flex:1">' + names[k] + '</span>' +
          '<input type="color" data-k="' + k + '" data-f="color" value="' + c.color + '">' +
          '<input type="number" data-k="' + k + '" data-f="width" step="0.1" min="0.5" max="6" value="' + c.width + '">' +
          '<select data-k="' + k + '" data-f="style">' + opt('solid', c.style) + opt('dashed', c.style) + opt('dotted', c.style) + '</select></div>';
   }
-  const cl = ichiCfg('cloud'), tk = ichiCfg('tkFill');
-  h += '<div class="emaRow"><input type="checkbox" data-k="cloud" data-f="on"' + (cl.on ? ' checked' : '') + '><span style="flex:1">Cloud (up / down / opacity %)</span>' +
-       '<input type="color" data-k="cloud" data-f="up" value="' + cl.up + '"><input type="color" data-k="cloud" data-f="down" value="' + cl.down + '">' +
-       '<input type="number" data-k="cloud" data-f="opacity" step="1" min="2" max="80" value="' + cl.opacity + '"></div>' +
-       '<div class="emaRow"><input type="checkbox" data-k="tkFill" data-f="on"' + (tk.on ? ' checked' : '') + '><span style="flex:1">Tenkan–Kijun fill (up / down / opacity %)</span>' +
-       '<input type="color" data-k="tkFill" data-f="up" value="' + tk.up + '"><input type="color" data-k="tkFill" data-f="down" value="' + tk.down + '">' +
-       '<input type="number" data-k="tkFill" data-f="opacity" step="1" min="2" max="80" value="' + tk.opacity + '"></div>' +
-       '<div class="row"><button id="ichiReset" style="width:100%">Reset Ichimoku look</button></div>';
+  const band = (k, label) => { const c = ichiCfg(k, kind);
+    return '<div class="emaRow"><input type="checkbox" data-k="' + k + '" data-f="on"' + (c.on ? ' checked' : '') + '><span style="flex:1">' + label + '</span>' +
+           '<input type="color" data-k="' + k + '" data-f="up" value="' + c.up + '"><input type="color" data-k="' + k + '" data-f="down" value="' + c.down + '">' +
+           '<input type="number" data-k="' + k + '" data-f="opacity" step="1" min="2" max="80" value="' + c.opacity + '"></div>'; };
+  h += band('cloud', 'Cloud (up / down / opacity %)') + band('tkFill', 'Tenkan–Kijun fill (up / down / opacity %)');
+  h += '<div class="row">Show Tenkan × Kijun cross signals <input type="checkbox" data-s="on"' + (S[K.sig.on] !== false ? ' checked' : '') + '></div>' +
+       '<div class="row">Buy color <input type="color" data-s="buy" value="' + (S[K.sig.buy] || K.sig.dBuy) + '"></div>' +
+       '<div class="row">Sell color <input type="color" data-s="sell" value="' + (S[K.sig.sell] || K.sig.dSell) + '"></div>' +
+       '<div class="row">Buy symbol <select data-s="bs">' + symOpts + '</select></div>' +
+       '<div class="row">Sell symbol <select data-s="ss">' + symOpts + '</select></div>' +
+       '<div class="row">Cross signal size <input type="number" data-s="size" min="0.5" max="4" step="0.1" value="' + (S[K.sig.size] || 1.1) + '"></div>' +
+       '<div class="row"><button data-reset="1" style="width:100%">Reset ' + K.label + ' look</button></div>';
   box.innerHTML = h;
-  box.querySelectorAll('[data-k]').forEach(el => {
-    el.onchange = () => {
-      const k = el.dataset.k, f = el.dataset.f;
-      let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
-      if (el.type === 'number'){ v = isFinite(v) ? v : ICHI_DEF[k][f]; v = f === 'opacity' ? Math.max(2, Math.min(80, v)) : Math.max(0.5, Math.min(6, v)); }
-      ichiSet(k, f, v);
-    };
+  const bs = box.querySelector('[data-s="bs"]'), ss = box.querySelector('[data-s="ss"]');
+  if (bs) bs.value = S[K.sig.bs] || 'triangle'; if (ss) ss.value = S[K.sig.ss] || 'triangle';
+  box.querySelectorAll('[data-p]').forEach(el => el.onchange = () => {
+    const d = K.params.find(p => p[0] === el.dataset.p); let v = parseFloat(el.value); if (!isFinite(v)) v = d[2];
+    v = Math.max(d[3], Math.min(d[4], v)); if (d[5] >= 1) v = Math.round(v);
+    state.settings[d[0]] = v; el.value = v; saveLayout(); Indicators.recompute(); Render.draw();
   });
-  const rs = document.getElementById('ichiReset');
-  if (rs) rs.onclick = () => { state.indicators.ichiStyle = null; saveLayout(); buildIchiUI(); Render.draw(); };
+  box.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
+    const k = el.dataset.k, f = el.dataset.f;
+    let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
+    if (el.type === 'number'){ v = isFinite(v) ? v : ICHI_LOOK[kind][k][f]; v = f === 'opacity' ? Math.max(2, Math.min(80, v)) : Math.max(0.5, Math.min(6, v)); }
+    ichiSet(kind, k, f, v);
+  });
+  box.querySelectorAll('[data-s]').forEach(el => el.onchange = el.oninput = () => {
+    let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Math.max(0.5, Math.min(4, parseFloat(el.value) || 1.1)) : el.value;
+    state.settings[K.sig[el.dataset.s]] = v; saveLayout(); Render.draw();
+  });
+  const rs = box.querySelector('[data-reset]'); if (rs) rs.onclick = () => { state.indicators[K.styleKey] = null; saveLayout(); buildIchiSection(kind); Render.draw(); };
 }
 
 /* SuperIchi component — line-by-line port of LuxAlgo's `avg(src, length, mult)` (Pine v5):
@@ -1714,7 +1744,8 @@ const Indicators = {
   emaRenko: {},   // period -> array (Renko-brick-close-based)
   kalmanZlema: { kv1:[], kv2:[], kv3:[], zlema:[], color:[] },
   ichimoku: { conv:[], base:[], spanA:[], spanB:[] },
-  ichimokuRenko: { conv:[], base:[], spanA:[], spanB:[], tenkan:[], kijun:[], close:[], disp:25 }, // brick-based Ichimoku
+  ichimokuRenko: { conv:[], base:[], spanA:[], spanB:[], tenkan:[], kijun:[], close:[], disp:25 }, // classic Ichimoku on bricks
+  superIchiRenko: { tenkan:[], kijun:[], spanA:[], spanB:[], close:[], disp:25 },                  // SuperIchi on bricks
   supertrend: { line:[], dir:[] },
   supertrendRenko: { line:[], dir:[] },
   reversalZones: { events:[], status:'idle', lastType:null, lastPrice:null, lastBar:null },
@@ -1734,6 +1765,7 @@ const Indicators = {
     if (ind.zlema) this.computeKalmanZlema(c);
     if (ind.zlkOn) this.computeZlkOnRenkoBricks(state.classicRenkoBricks);
     if (ind.ichimoku){ this.computeIchimoku(c); this.computeIchimokuOnRenkoBricks(state.classicRenkoBricks); }
+    if (ind.superIchi) this.computeSuperIchiOnRenkoBricks(state.classicRenkoBricks);
     if (ind.supertrend){
       this.atr = atrSeries(c, 14);
       this.computeSupertrend(c);
@@ -1878,13 +1910,11 @@ const Indicators = {
     this.ichimoku = { conv, base, spanA, spanB, displacement: (state.settings.ichiDisplacement||26) - 1 };
   },
 
-  // ---- Ichimoku on Renko bricks ----
-  // Works on the bricks themselves (brick high = max(open,close), low = min(open,close)), one value per
-  // brick, so Tenkan/Kijun/Kumo move brick-to-brick like the other Renko-native indicators.
+  // ---- Classic Ichimoku on Renko bricks ----
+  // Brick high = max(open,close), low = min(open,close); every value is the midpoint of the highest high / lowest low of the last N bricks.
   // Leading spans are shifted forward and the lagging span (brick close) back by displacement-1 bricks.
   computeIchimokuOnRenkoBricks(bricks){
-    const n = bricks.length, S = state.settings;
-    const P = S.ichiConv || 9, B = S.ichiBase || 26, SB = S.ichiSpanB || 52;
+    const n = bricks.length, P = ichiP('classic','ichiConv'), B = ichiP('classic','ichiBase'), SB = ichiP('classic','ichiSpanB');
     const hi = new Array(n), lo = new Array(n), cl = new Array(n);
     for (let i=0;i<n;i++){ const b = bricks[i]; hi[i] = Math.max(b.o, b.c); lo[i] = Math.min(b.o, b.c); cl[i] = b.c; }
     const mid = (i, len) => {
@@ -1898,22 +1928,17 @@ const Indicators = {
       conv[i] = mid(i, P); base[i] = mid(i, B); spanB[i] = mid(i, SB);
       spanA[i] = (conv[i] != null && base[i] != null) ? (conv[i] + base[i]) / 2 : null;
     }
-    // Tenkan / Kijun lines: SuperIchi (ATR x multiplier) or classic high/low midpoints.
-    // Cloud: classic (above), or SuperIchi as in the original LuxAlgo script (Span A = avg(Kijun, Tenkan), Span B = its own SuperIchi line).
-    let tenkan = conv, kijun = base;
-    const wantSuperLines = S.ichiMode !== 'classic', wantSuperCloud = S.ichiCloudMode === 'super';
-    if ((wantSuperLines || wantSuperCloud) && n){
-      const synth = bricks.map(b => ({ h: Math.max(b.o, b.c), l: Math.min(b.o, b.c), c: b.c }));
-      const tS = superIchiAvg(synth, S.ichiTenkanLen || 9, S.ichiTenkanMult || 2);
-      const kS = superIchiAvg(synth, S.ichiKijunLen || 26, S.ichiKijunMult || 4);
-      if (wantSuperLines){ tenkan = tS; kijun = kS; }
-      if (wantSuperCloud){
-        for (let i=0;i<n;i++) spanA[i] = (tS[i] != null && kS[i] != null) ? (tS[i] + kS[i]) / 2 : null;
-        const sb = superIchiAvg(synth, SB, S.ichiSpanBMult || 6);
-        for (let i=0;i<n;i++) spanB[i] = sb[i];
-      }
-    }
-    this.ichimokuRenko = { conv, base, spanA, spanB, tenkan, kijun, close: cl, disp: (S.ichiDisplacement || 26) - 1 };
+    this.ichimokuRenko = { conv, base, spanA, spanB, tenkan: conv, kijun: base, close: cl, disp: ichiP('classic','ichiDisplacement') - 1 };
+  },
+  // ---- SuperIchi on Renko bricks (LuxAlgo: Tenkan / Kijun / Span B are ATR-trailing averages; Span A = avg(Kijun, Tenkan)) ----
+  computeSuperIchiOnRenkoBricks(bricks){
+    const n = bricks.length, synth = bricks.map(b => ({ h: Math.max(b.o, b.c), l: Math.min(b.o, b.c), c: b.c }));
+    const tenkan = superIchiAvg(synth, ichiP('super','sichTenkanLen'), ichiP('super','sichTenkanMult'));
+    const kijun  = superIchiAvg(synth, ichiP('super','sichKijunLen'),  ichiP('super','sichKijunMult'));
+    const spanB  = superIchiAvg(synth, ichiP('super','sichSpanBLen'),  ichiP('super','sichSpanBMult'));
+    const spanA = new Array(n).fill(null);
+    for (let i=0;i<n;i++) if (tenkan[i] != null && kijun[i] != null) spanA[i] = (tenkan[i] + kijun[i]) / 2;
+    this.superIchiRenko = { tenkan, kijun, spanA, spanB, close: synth.map(b => b.c), disp: ichiP('super','sichDisplacement') - 1 };
   },
 
   // ---- Classic Supertrend (ATR bands + trailing flip) ----
@@ -2478,7 +2503,8 @@ const Render = {
       this.drawRenko(ctx, visible, startIdx, xToPx, yToPx, renderPxPerBar);
       if (ghost && endIdx >= series.length-1) this.drawGhostBrick(ctx, ghost, series.length, xToPx, yToPx, renderPxPerBar);
       if (state.renkoOverlay) this.drawPriceLineOnRenko(ctx, visible, startIdx, xToPx, yToPx);
-      if (state.indicators.ichimoku) Overlays.drawIchimokuOnRenko(ctx, startIdx, endIdx, xToPx, yToPx);
+      if (state.indicators.ichimoku) Overlays.drawIchimokuOnRenko(ctx, startIdx, endIdx, xToPx, yToPx, 'classic');
+      if (state.indicators.superIchi) Overlays.drawIchimokuOnRenko(ctx, startIdx, endIdx, xToPx, yToPx, 'super');
       if (state.indicators.emaOn) Overlays.drawEMAOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.zlkOn) Overlays.drawZlkOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) Overlays.drawSupertrendOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
@@ -3246,10 +3272,11 @@ const Overlays = {
     }
   },
 
-  // Ichimoku on Renko bricks: Kumo cloud (shifted forward), Tenkan, Kijun, Span A/B edges and the lagging span.
-  // Clipped to the plot area; the part of the cloud that lies in the future is visible by panning the chart left.
-  drawIchimokuOnRenko(ctx, startIdx, endIdx, xToPx, yToPx){
-    const I = Indicators.ichimokuRenko, n = I.conv.length; if (!n) return;
+  // Ichimoku / SuperIchi on Renko bricks (kind = 'classic' | 'super'): Kumo cloud (shifted forward), Tenkan-Kijun fill, Tenkan, Kijun,
+  // Span A/B edges, the lagging span and the Tenkan x Kijun cross signals. Clipped to the plot area; pan the chart left to see the future cloud.
+  drawIchimokuOnRenko(ctx, startIdx, endIdx, xToPx, yToPx, kind){
+    kind = kind || 'classic';
+    const I = kind === 'super' ? Indicators.superIchiRenko : Indicators.ichimokuRenko, K = ICHI_KIND[kind], n = I.tenkan.length; if (!n) return;
     const disp = I.disp, plotR = Render.w - Render.padRight;
     ctx.save();
     ctx.beginPath(); ctx.rect(0, Render.padTop, plotR, Render.h - Render.padTop - Render.padBottom); ctx.clip();
@@ -3273,11 +3300,11 @@ const Overlays = {
         }
       }
     };
-    const cloud = ichiCfg('cloud'), tkf = ichiCfg('tkFill');
+    const cloud = ichiCfg('cloud', kind), tkf = ichiCfg('tkFill', kind);
     if (cloud.on) band(I.spanA, I.spanB, disp, hexRgba(cloud.up, cloud.opacity / 100), hexRgba(cloud.down, cloud.opacity / 100));
     if (tkf.on)   band(I.tenkan, I.kijun, 0, hexRgba(tkf.up, tkf.opacity / 100), hexRgba(tkf.down, tkf.opacity / 100));
     const line = (arr, shift, key) => {
-      const c = ichiCfg(key); if (!c.on) return;
+      const c = ichiCfg(key, kind); if (!c.on) return;
       ctx.beginPath(); let st = false;
       for (let i = Math.max(0, startIdx - shift - 1); i < n; i++){
         const v = arr[i]; if (v == null){ st = false; continue; }
@@ -3288,9 +3315,26 @@ const Overlays = {
     };
     line(I.spanA, disp, 'spanA');
     line(I.spanB, disp, 'spanB');
-    line(I.close, -disp, 'chikou'); // lagging span
+    line(I.close, -disp, 'chikou');
     line(I.kijun, 0, 'kijun');
     line(I.tenkan, 0, 'tenkan');
+    // Tenkan x Kijun cross signals: BUY when Tenkan crosses above Kijun (marker under the brick), SELL when below (above the brick)
+    const S = state.settings;
+    if (S[K.sig.on] !== false){
+      const all = state.classicRenkoBricks, T = I.tenkan, Kj = I.kijun, sz = 5 * (S[K.sig.size] || 1.1);
+      const sg = (i) => { for (let k=i, c=0; k>=0 && c<12; k--, c++){ if (T[k] == null || Kj[k] == null) return 0; const d = T[k] - Kj[k]; if (d > 0) return 1; if (d < 0) return -1; } return 0; };
+      let liveIdx = -1; // newest cross keeps bouncing until a newer one appears
+      for (let k=n-1; k>=1; k--){ const a = sg(k); if (!a) break; const b0 = sg(k-1); if (b0 && b0 !== a){ liveIdx = k; break; } }
+      for (let i=Math.max(1, startIdx); i<=Math.min(endIdx, n-1); i++){
+        const s1 = sg(i); if (!s1) continue;
+        const s0 = sg(i-1); if (!s0 || s0 === s1) continue;
+        const b = all[i]; if (!b) continue;
+        const bull = s1 > 0, x = xToPx(i);
+        const y = bull ? yToPx(Math.min(b.o, b.c)) + 14 + sz : yToPx(Math.max(b.o, b.c)) - 14 - sz;
+        Render.signalSym(ctx, bull ? (S[K.sig.bs] || 'triangle') : (S[K.sig.ss] || 'triangle'), x, y, sz, bull,
+          bull ? (S[K.sig.buy] || K.sig.dBuy) : (S[K.sig.sell] || K.sig.dSell), K.pre + '|' + (bull ? 'B' : 'S') + '|' + b.t + '|' + b.c, i, i === liveIdx);
+      }
+    }
     ctx.restore();
   },
 
@@ -3787,7 +3831,7 @@ function bindUI(){
     Render.draw();
   };
   document.addEventListener('click', ()=>{ indicatorDropdown.classList.add('hidden'); drawDropdown.classList.add('hidden'); });
-  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnICHI:'ichimoku', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
+  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnICHI:'ichimoku', btnSICH:'superIchi', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
   Object.entries(toggleMap).forEach(([btnId,key])=>{
     const btn = document.getElementById(btnId);
     if (!btn) return;
@@ -3924,12 +3968,6 @@ function bindUI(){
   // ---- fill between EMA 1 & EMA 2 ----
   const fOn = document.getElementById('emaFillOn'), fOp = document.getElementById('emaFillOpacity');
   if (fOn) fOn.onchange = ()=>{ state.settings.emaFillOn = fOn.checked; saveLayout(); Render.draw(); };
-  { const ints = { ichiConv:9, ichiBase:26, ichiSpanB:52, ichiTenkanLen:9, ichiKijunLen:26, ichiDisplacement:26 }, mults = { ichiTenkanMult:2, ichiKijunMult:4, ichiSpanBMult:6 };
-    const upd = ()=>{ saveLayout(); Indicators.recompute(); Render.draw(); };
-    for (const k in ints){ const el = document.getElementById(k); if (el) el.onchange = ()=>{ state.settings[k] = Math.max(1, Math.min(300, parseInt(el.value) || ints[k])); upd(); }; }
-    for (const k in mults){ const el = document.getElementById(k); if (el) el.onchange = ()=>{ state.settings[k] = Math.max(0.1, Math.min(20, parseFloat(el.value) || mults[k])); upd(); }; }
-    const md = document.getElementById('ichiMode'); if (md) md.onchange = ()=>{ state.settings.ichiMode = md.value; upd(); };
-    const mc = document.getElementById('ichiCloudMode'); if (mc) mc.onchange = ()=>{ state.settings.ichiCloudMode = mc.value; upd(); }; }
   { const z2 = document.getElementById('stSigSize'); if (z2) z2.onchange = ()=>{ state.settings.stSigSize = Math.max(0.5, Math.min(4, parseFloat(z2.value) || 1.1)); saveLayout(); Render.draw(); }; }
   { const z = document.getElementById('sigSize'); if (z) z.onchange = ()=>{ state.settings.sigSize = Math.max(0.5, Math.min(4, parseFloat(z.value) || 1.5)); saveLayout(); Render.draw(); }; }
   { const a = document.getElementById('sigAnim'), b = document.getElementById('sigPulse');
@@ -4301,8 +4339,8 @@ function syncUIFromState(){
   document.getElementById('btnST').classList.toggle('active', !!state.indicators.supertrend);
   document.getElementById('btnEMA').classList.toggle('active', !!state.indicators.emaOn);
   document.getElementById('btnICHI').classList.toggle('active', !!state.indicators.ichimoku);
-  try{ buildIchiUI(); }catch(e){ console.error(e); }
-  { const m = { ichiConv:9, ichiBase:26, ichiSpanB:52, ichiTenkanLen:9, ichiTenkanMult:2, ichiKijunLen:26, ichiKijunMult:4, ichiSpanBMult:6, ichiDisplacement:26 }; for (const k in m){ const el = document.getElementById(k); if (el) el.value = state.settings[k] || m[k]; } const md = document.getElementById('ichiMode'); if (md) md.value = state.settings.ichiMode === 'classic' ? 'classic' : 'super'; const mc = document.getElementById('ichiCloudMode'); if (mc) mc.value = state.settings.ichiCloudMode === 'super' ? 'super' : 'classic'; }
+  try{ buildIchiSection('classic'); buildIchiSection('super'); }catch(e){ console.error(e); }
+  document.getElementById('btnSICH').classList.toggle('active', !!state.indicators.superIchi);
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   const map = { rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
@@ -4429,7 +4467,7 @@ function closePalette(){ document.getElementById('colPal').classList.remove('ope
    ========================================================================= */
 const Alerts = {
   KEY: 'rt_alerts_v1',
-  cfg: { stFlip:false, emaCross:false, sound:true, vibrate:true, notify:false, awake:false },
+  cfg: { stFlip:false, emaCross:false, ichiCross:false, sichCross:false, sound:true, vibrate:true, notify:false, awake:false },
   prices: [],           // { id, sym, price }
   seen: new Set(), ready: false, ctxKey: '', prev: null, prevSym: '', ac: null, wake: null, toastTimer: null,
   load(){ try{ const o = JSON.parse(localStorage.getItem(this.KEY)||'{}'); if (o.cfg) Object.assign(this.cfg, o.cfg); if (Array.isArray(o.prices)) this.prices = o.prices; }catch(e){} },
@@ -4493,7 +4531,7 @@ const Alerts = {
   },
   fmtP(v){ return Render.axisFmt(v); },
   checkSignals(){
-    if (!this.cfg.stFlip && !this.cfg.emaCross) return;
+    if (!this.cfg.stFlip && !this.cfg.emaCross && !this.cfg.ichiCross && !this.cfg.sichCross) return;
     const bricks = state.classicRenkoBricks, n = bricks.length; if (n < 4) return;
     const ctxKey = state.symbol + '|' + state.tf;
     if (ctxKey !== this.ctxKey){ this.ctxKey = ctxKey; this.ready = false; this.seen.clear(); }
@@ -4514,6 +4552,15 @@ const Alerts = {
           const s1 = signAt(i), s0 = signAt(i-1); if (!s1 || !s0 || s1===s0) continue;
           found.push({ key:`ema|${bricks[i].t}|${bricks[i].c}`, title: s1>0 ? `EMA ${emas[0].period}/${emas[1].period} cross UP` : `EMA ${emas[0].period}/${emas[1].period} cross DOWN`, body:`${displaySymbol(state.symbol)} @ ${this.fmtP(bricks[i].c)}` });
         }
+      }
+    }
+    for (const kind of ['classic','super']){ // Tenkan x Kijun cross of Ichimoku / SuperIchi
+      const K = ICHI_KIND[kind]; if (!this.cfg[K.alert] || !ind[K.flag]) continue;
+      const I = kind === 'super' ? Indicators.superIchiRenko : Indicators.ichimokuRenko, T = I.tenkan, Kj = I.kijun;
+      const sg = (i)=>{ for (let k=i, c=0; k>=0 && c<12; k--, c++){ if (T[k]==null || Kj[k]==null) return 0; const d = T[k]-Kj[k]; if (d>0) return 1; if (d<0) return -1; } return 0; };
+      for (let i=Math.max(1,n-3); i<n; i++){
+        const s1 = sg(i), s0 = sg(i-1); if (!s1 || !s0 || s1===s0) continue;
+        found.push({ key:`${K.pre}|${bricks[i].t}|${bricks[i].c}`, title: s1>0 ? `${K.label} Tenkan/Kijun cross UP (BUY)` : `${K.label} Tenkan/Kijun cross DOWN (SELL)`, body:`${displaySymbol(state.symbol)} @ ${this.fmtP(bricks[i].c)}` });
       }
     }
     for (const f of found){
@@ -4543,7 +4590,7 @@ const Alerts = {
   },
   refreshBell(){
     const b = document.getElementById('btnAlerts'); if (!b) return;
-    b.classList.toggle('active', this.cfg.stFlip || this.cfg.emaCross || this.prices.length > 0);
+    b.classList.toggle('active', this.cfg.stFlip || this.cfg.emaCross || this.cfg.ichiCross || this.cfg.sichCross || this.prices.length > 0);
   },
   renderList(){
     const box = document.getElementById('alertList'); if (!box) return;
@@ -4559,6 +4606,8 @@ const Alerts = {
       <div class="aSub">Signals</div>
       <div class="row">Supertrend flip (Buy / Sell) <input type="checkbox" id="alStFlip"></div>
       <div class="row">EMA 1 / EMA 2 cross <input type="checkbox" id="alEmaCross"></div>
+      <div class="row">Ichimoku Tenkan / Kijun cross <input type="checkbox" id="alIchiCross"></div>
+      <div class="row">SuperIchi Tenkan / Kijun cross <input type="checkbox" id="alSichCross"></div>
       <div class="aSub">Price level</div>
       <div class="row"><input type="number" id="alPrice" placeholder="Price" step="any"> <span><button class="chip-btn" id="alUseLive">Live</button> <button class="chip-btn" id="alAdd">Add</button></span></div>
       <div id="alertList"></div>
@@ -4571,11 +4620,15 @@ const Alerts = {
       <div class="aNote">Alerts run inside this page: keep it open (use “Keep screen on”). If the phone sleeps or the browser closes, the live feed stops and no alert can fire. Phone notifications need notification permission; on Android they work best when the app is installed (PWA).</div>`;
     document.body.appendChild(el);
     const $ = id => document.getElementById(id);
-    $('alStFlip').checked = this.cfg.stFlip; $('alEmaCross').checked = this.cfg.emaCross; $('alSound').checked = this.cfg.sound;
+    $('alStFlip').checked = this.cfg.stFlip; $('alEmaCross').checked = this.cfg.emaCross; $('alIchiCross').checked = this.cfg.ichiCross; $('alSichCross').checked = this.cfg.sichCross; $('alSound').checked = this.cfg.sound;
     $('alVibrate').checked = this.cfg.vibrate; $('alNotify').checked = this.cfg.notify && ('Notification' in window) && Notification.permission === 'granted'; $('alAwake').checked = this.cfg.awake;
     $('alertClose').onclick = ()=>{ el.style.display = 'none'; };
     $('alStFlip').onchange = e=>{ this.cfg.stFlip = e.target.checked; this.ready = false; this.save(); this.refreshBell();
       if (e.target.checked && !state.indicators.supertrend) this.toast('Turn on Supertrend in Indicators for this alert'); };
+    $('alSichCross').onchange = e=>{ this.cfg.sichCross = e.target.checked; this.ready = false; this.save(); this.refreshBell();
+      if (e.target.checked && !state.indicators.superIchi) this.toast('Turn on SuperIchi in Indicators for this alert'); };
+    $('alIchiCross').onchange = e=>{ this.cfg.ichiCross = e.target.checked; this.ready = false; this.save(); this.refreshBell();
+      if (e.target.checked && !state.indicators.ichimoku) this.toast('Turn on Ichimoku in Indicators for this alert'); };
     $('alEmaCross').onchange = e=>{ this.cfg.emaCross = e.target.checked; this.ready = false; this.save(); this.refreshBell();
       if (e.target.checked && !state.indicators.emaOn) this.toast('Turn on EMA in Indicators for this alert'); };
     $('alSound').onchange = e=>{ this.cfg.sound = e.target.checked; this.unlockAudio(); this.save(); };
@@ -4620,7 +4673,7 @@ const BUILTIN_PRESETS = {
   'Scalping 1s': { tf:'1s',  settings:{ boxMode:'auto', boxDivisor:46, stPeriod:7,  stMult:2 } },
   'Swing 15m':   { tf:'15m', settings:{ boxMode:'auto', boxDivisor:18, stPeriod:10, stMult:3 } }
 };
-const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','sigAnim','sigPulse','sigSize','stSigSize','ichiConv','ichiBase','ichiSpanB','ichiMode','ichiCloudMode','ichiSpanBMult','ichiTenkanLen','ichiTenkanMult','ichiKijunLen','ichiKijunMult','ichiDisplacement','lineWidth','lineStyle'];
+const PRESET_KEYS = ['boxMode','boxFixed','boxPct','boxAtrMetal','boxHoursMetal','boxAtrCrypto','boxHoursCrypto','boxDivisor','stPeriod','stMult','stSource','stLineWidth','stLineStyle','stBuySym','stSellSym','emaBuySym','emaSellSym','bgStyle','bgColor','ghostAlpha','kzFill','kzBW','kzBS','kzRad','kzLabel','kzExtend','breakLinesOn','emaFillOn','emaFillOpacity','emaSignalOn','sigAnim','sigPulse','sigSize','stSigSize','ichiConv','ichiBase','ichiSpanB','ichiDisplacement','ichiCrossOn','ichiBuyColor','ichiSellColor','ichiBuySym','ichiSellSym','ichiSigSize','sichTenkanLen','sichTenkanMult','sichKijunLen','sichKijunMult','sichSpanBLen','sichSpanBMult','sichDisplacement','sichCrossOn','sichBuyColor','sichSellColor','sichBuySym','sichSellSym','sichSigSize','lineWidth','lineStyle'];
 const PRESET_KEY = 'rt_presets_v1';
 function loadUserPresets(){ try{ return JSON.parse(localStorage.getItem(PRESET_KEY)||'{}') || {}; }catch(e){ return {}; } }
 function saveUserPresets(o){ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){} }
