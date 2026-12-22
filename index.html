@@ -1664,10 +1664,14 @@ function ichiSet(kind, k, field, val){
 const hiOf = b => b.isCandle ? b.h : Math.max(b.o, b.c);
 const loOf = b => b.isCandle ? b.l : Math.min(b.o, b.c);
 function bindSourceToggles(){
-  Alerts.load(); Alerts.migrate();
-  ['alStFlip','alEmaCross','alIchiCross','alSichCross'].forEach(id => { const el = document.getElementById(id), r = el && (el.closest('label') || el.parentElement); if (r) r.style.display = 'none'; });
+  // syncUIFromState() runs several times (startup, presets...): build the extra rows only once, otherwise they duplicate every time
+  if (!bindSourceToggles.done){
+    Alerts.load(); Alerts.migrate();
+    ['alStFlip','alEmaCross','alIchiCross','alSichCross'].forEach(id => { const el = document.getElementById(id), r = el && (el.closest('label') || el.parentElement); if (r) r.style.display = 'none'; });
+    bindSourceToggles.done = true;
+  }
   document.querySelectorAll('[data-src]').forEach(el => {
-    buildSourceExtras(el);
+    if (!el.dataset.built){ buildSourceExtras(el); el.dataset.built = '1'; }
     el.value = state.settings['src_'+el.dataset.src] || 'renko';
     el.onchange = () => { state.settings['src_'+el.dataset.src] = el.value; saveLayout(); Indicators.recompute(); Render.draw(); };
   });
