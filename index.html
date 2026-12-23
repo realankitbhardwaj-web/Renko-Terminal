@@ -420,6 +420,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnICHI">Ichimoku</button>
         <button class="chip-btn" id="btnALLI">Alligator</button>
+        <button class="chip-btn" id="btnFRAC">Fractals</button>
         <button class="chip-btn" id="btnZLK">ZLEMA (Kalman)</button>
         <button class="chip-btn" id="btnSessionBreaks">Sessions</button>
       </div>
@@ -529,6 +530,8 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div id="ichiSection"></div>
     <h4>Alligator</h4>
     <div id="alliSection"></div>
+    <h4>Fractals</h4>
+    <div id="fracSection"></div>
 
     <h4>ZLEMA + Kalman</h4>
     <div class="row">Calculation mode <select data-src="zlk"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
@@ -713,7 +716,7 @@ const state = {
     ema: [ { period:9, color:'#f5a623', on:true, width:1.3, style:'solid' }, { period:20, color:'#3b82f6', on:true, width:1.3, style:'solid' }, { period:50, color:'#a78bfa', on:true, width:1.3, style:'solid' }, { period:200, color:'#dc2626', on:true, width:1.3, style:'solid' } ],
     ichimoku: false,
     ichiStyle: null, // classic Ichimoku: per-component look, null = defaults (see ICHI_LOOK)
-    alligator: false,
+    alligator: false, fractals: false,
     zlema: false,
     zlkOn: false,
     zlk: [ { period:21, color:'#00bcd4', on:true, width:1.6, style:'solid' }, { period:55, color:'#e91e63', on:true, width:1.6, style:'solid' } ],
@@ -1745,15 +1748,30 @@ function smma(src, len){
   }
   return out;
 }
+const AF_DEF = { alliSig:true, alliBuy:'#00c853', alliSell:'#ff1744', alliSize:1.1,
+  fracN:2, fracUp:'#00897b', fracDn:'#d81b60', fracSize:1 };
+const afS = k => { const v = state.settings[k]; return (v === undefined || v === null || v === '' || Number.isNaN(v)) ? AF_DEF[k] : v; };
+const alliL = (k, f, d) => { const v = state.settings['alli'+k+f]; return (v === undefined || v === '' || Number.isNaN(v)) ? d : v; };
 function buildAlliSection(){
-  const box = document.getElementById('alliSection'); if (!box) return;
-  box.innerHTML = ALLI_LINES.map(([k,name]) =>
-    ['Len','Shift','Color'].map(f => '<div class="row">' + name + ' ' + {Len:'period',Shift:'shift',Color:'colour'}[f] +
-      ' <input type="' + (f === 'Color' ? 'color' : 'number') + '" data-k="' + k + '" data-f="' + f + '" min="' + (f === 'Len' ? 1 : 0) + '" max="300" value="' + alliP(k,f) + '"></div>').join('')).join('');
-  box.querySelectorAll('input').forEach(el => el.onchange = () => {
-    state.settings['alli'+el.dataset.k+el.dataset.f] = el.type === 'number' ? parseFloat(el.value) : el.value;
+  const box = document.getElementById('alliSection'), fb = document.getElementById('fracSection'); if (!box || !fb) return;
+  const row = (label, key, type, val, extra) => '<div class="row">' + label + ' ' + (type === 'select'
+    ? '<select data-k="' + key + '">' + ['solid','dashed','dotted'].map(o => '<option' + (o === val ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>'
+    : '<input type="' + type + '" data-k="' + key + '" ' + (type === 'checkbox' ? (val ? 'checked' : '') : 'value="' + val + '"') + ' ' + (extra || '') + '>') + '</div>';
+  box.innerHTML = ALLI_LINES.map(([k,n]) =>
+      row(n + ' line', 'alli'+k+'On', 'checkbox', alliL(k,'On',true)) +
+      row(n + ' period', 'alli'+k+'Len', 'number', alliP(k,'Len'), 'min="1" max="300"') +
+      row(n + ' shift', 'alli'+k+'Shift', 'number', alliP(k,'Shift'), 'min="0" max="100"') +
+      row(n + ' colour', 'alli'+k+'Color', 'color', alliP(k,'Color')) +
+      row(n + ' thickness', 'alli'+k+'Width', 'number', alliL(k,'Width',1.6), 'min="0.5" max="6" step="0.1"') +
+      row(n + ' style', 'alli'+k+'Style', 'select', alliL(k,'Style','solid'))).join('') +
+    row('Buy / Sell signals', 'alliSig', 'checkbox', afS('alliSig')) + row('Buy colour', 'alliBuy', 'color', afS('alliBuy')) +
+    row('Sell colour', 'alliSell', 'color', afS('alliSell')) + row('Signal size', 'alliSize', 'number', afS('alliSize'), 'min="0.5" max="4" step="0.1"');
+  fb.innerHTML = row('Bricks on each side', 'fracN', 'number', afS('fracN'), 'min="1" max="20"') + row('Up fractal colour', 'fracUp', 'color', afS('fracUp')) +
+    row('Down fractal colour', 'fracDn', 'color', afS('fracDn')) + row('Fractal size', 'fracSize', 'number', afS('fracSize'), 'min="0.5" max="4" step="0.1"');
+  [box, fb].forEach(b => b.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
+    state.settings[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
     saveLayout(); Indicators.recompute(); Render.draw();
-  });
+  }));
 }
 
 const Indicators = {
@@ -1784,6 +1802,7 @@ const Indicators = {
     if (ind.zlkOn) this.fromSource('zlk','computeZlkOnRenkoBricks','zlkRenko');
     if (ind.ichimoku){ this.computeIchimoku(c); this.fromSource('ichi','computeIchimokuOnRenkoBricks','ichimokuRenko'); }
     if (ind.alligator) this.fromSource('alli','computeAlligator','alligatorRenko');
+    if (ind.fractals) this.computeFractals(state.classicRenkoBricks);
     if (ind.supertrend){
       this.atr = atrSeries(c, 14);
       this.computeSupertrend(c);
@@ -1977,6 +1996,28 @@ const Indicators = {
     const src = bricks.map(b => (hiOf(b) + loOf(b)) / 2), out = {};
     for (const [k] of ALLI_LINES) out[k] = smma(src, alliP(k,'Len'));
     this.alligatorRenko = out;
+    const at = (k, i) => { const j = i - alliP(k,'Shift'); return j < 0 ? null : out[k][j]; };
+    const sig = []; let last = 0;
+    for (let i=0;i<bricks.length;i++){
+      const j = at('Jaw',i), t = at('Teeth',i), l = at('Lips',i), c = bricks[i].c;
+      if (j == null || t == null || l == null) continue;
+      const d = (l > t && t > j && c > l) ? 1 : (l < t && t < j && c < l) ? -1 : 0;
+      if (d && d !== last){ sig.push({ i, d }); last = d; }
+    }
+    this.alligatorSig = sig;
+  },
+  computeFractals(bricks){
+    const n = Math.max(1, Math.round(afS('fracN'))), out = [];
+    for (let i=n;i<bricks.length-n;i++){
+      let up = true, dn = true;
+      for (let k=1;k<=n;k++){
+        if (!(hiOf(bricks[i]) > hiOf(bricks[i-k]) && hiOf(bricks[i]) >= hiOf(bricks[i+k]))) up = false;
+        if (!(loOf(bricks[i]) < loOf(bricks[i-k]) && loOf(bricks[i]) <= loOf(bricks[i+k]))) dn = false;
+      }
+      if (up) out.push({ i, d:1 });
+      if (dn) out.push({ i, d:-1 });
+    }
+    this.fractalPts = out;
   },
 
   // ---- Classic Supertrend (ATR bands + trailing flip) ----
@@ -2543,6 +2584,7 @@ const Render = {
       if (state.renkoOverlay) this.drawPriceLineOnRenko(ctx, visible, startIdx, xToPx, yToPx);
       if (state.indicators.ichimoku) Overlays.drawIchimokuOnRenko(ctx, startIdx, endIdx, xToPx, yToPx, 'classic');
       if (state.indicators.alligator) Overlays.drawAlligator(ctx, startIdx, endIdx, xToPx, yToPx);
+      if (state.indicators.fractals) Overlays.drawFractals(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.emaOn) Overlays.drawEMAOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.zlkOn) Overlays.drawZlkOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) Overlays.drawSupertrendOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
@@ -3317,6 +3359,7 @@ const Overlays = {
     ctx.save();
     ctx.beginPath(); ctx.rect(0, Render.padTop, plotR, Render.h - Render.padTop - Render.padBottom); ctx.clip();
     for (const [k] of ALLI_LINES){
+      if (!alliL(k,'On',true)) continue;
       const arr = Indicators.alligatorRenko[k] || [], shift = alliP(k,'Shift');
       ctx.beginPath(); let st = false;
       for (let i = Math.max(0, startIdx - shift - 1); i < arr.length; i++){
@@ -3325,7 +3368,30 @@ const Overlays = {
         if (st) ctx.lineTo(x, y); else { ctx.moveTo(x, y); st = true; }
         if (x > plotR) break;
       }
-      ctx.strokeStyle = alliP(k,'Color'); ctx.lineWidth = 1.6; ctx.setLineDash([]); ctx.stroke();
+      ctx.strokeStyle = alliP(k,'Color'); applyLineStyle(ctx, alliL(k,'Width',1.6), alliL(k,'Style','solid')); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (afS('alliSig')){
+      const bricks = state.classicRenkoBricks, sz = 6 * afS('alliSize');
+      ctx.textAlign = 'center'; ctx.font = 'bold ' + Math.round(sz * 1.5) + 'px sans-serif';
+      for (const {i, d} of Indicators.alligatorSig || []){
+        const b = bricks[i]; if (!b || i < startIdx || i > endIdx) continue;
+        const x = xToPx(i), y = yToPx(d > 0 ? loOf(b) : hiOf(b)) + d * (sz + 6);
+        ctx.fillStyle = afS(d > 0 ? 'alliBuy' : 'alliSell');
+        ctx.beginPath(); ctx.moveTo(x, y - d*sz); ctx.lineTo(x - sz, y + d*sz*0.6); ctx.lineTo(x + sz, y + d*sz*0.6); ctx.fill();
+        ctx.textBaseline = d > 0 ? 'top' : 'bottom'; ctx.fillText(d > 0 ? 'BUY' : 'SELL', x, y + d*sz);
+      }
+    }
+    ctx.restore();
+  },
+  drawFractals(ctx, startIdx, endIdx, xToPx, yToPx){
+    const bricks = state.classicRenkoBricks, sz = 4 * afS('fracSize');
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, Render.padTop, Render.w - Render.padRight, Render.h - Render.padTop - Render.padBottom); ctx.clip();
+    for (const {i, d} of Indicators.fractalPts || []){
+      const b = bricks[i]; if (!b || i < startIdx || i > endIdx) continue;
+      const x = xToPx(i), y = yToPx(d > 0 ? hiOf(b) : loOf(b)) - d * (sz + 3);
+      ctx.fillStyle = afS(d > 0 ? 'fracUp' : 'fracDn');
+      ctx.beginPath(); ctx.moveTo(x, y - d*sz); ctx.lineTo(x - sz, y + d*sz); ctx.lineTo(x + sz, y + d*sz); ctx.fill();
     }
     ctx.restore();
   },
@@ -3886,7 +3952,7 @@ function bindUI(){
     Render.draw();
   };
   document.addEventListener('click', ()=>{ indicatorDropdown.classList.add('hidden'); drawDropdown.classList.add('hidden'); });
-  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnICHI:'ichimoku', btnALLI:'alligator', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
+  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnICHI:'ichimoku', btnALLI:'alligator', btnFRAC:'fractals', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
   Object.entries(toggleMap).forEach(([btnId,key])=>{
     const btn = document.getElementById(btnId);
     if (!btn) return;
@@ -4375,7 +4441,7 @@ function loadLayout(){
     // chartType intentionally not restored — this build is renko-only.
     state.renkoOverlay = false; // Renko Line indicator removed — never restore it from an old saved layout
     if (typeof saved.yZoom==='number') state.yZoom = saved.yZoom;
-    if (saved.indicators){ const si = Object.assign({}, saved.indicators); delete si.superIchi; delete si.smc; delete si.fractals; Object.assign(state.indicators, si); }
+    if (saved.indicators){ const si = Object.assign({}, saved.indicators); delete si.superIchi; delete si.smc; Object.assign(state.indicators, si); }
     if (saved.settings) Object.assign(state.settings, saved.settings);
     if (saved.settings && saved.settings.colors) Object.assign(state.settings.colors, saved.settings.colors);
     if (saved.theme==='dark' || saved.theme==='light') state.theme = saved.theme;
@@ -4396,6 +4462,7 @@ function syncUIFromState(){
   document.getElementById('btnICHI').classList.toggle('active', !!state.indicators.ichimoku);
   try{ buildIchiSection('classic'); buildAlliSection(); bindSourceToggles(); }catch(e){ console.error(e); }
   document.getElementById('btnALLI').classList.toggle('active', !!state.indicators.alligator);
+  document.getElementById('btnFRAC').classList.toggle('active', !!state.indicators.fractals);
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   const map = { rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
