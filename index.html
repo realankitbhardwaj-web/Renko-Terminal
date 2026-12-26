@@ -1969,7 +1969,8 @@ const Strat = {
       return true;
     };
     // price hamesha usi brick ka close (box ke hisaab se)
-    const fill = close;
+    const fill = close.slice();
+    if (o.real) for (let i=n-2;i>=0;i--) if (bricks[i].t === bricks[i+1].t) fill[i] = fill[i+1];
     const trades = []; let t = null;
     const close_ = (i,price,why) => { t.exit = i; t.exitPrice = price; t.why = why; t.pts = (price - t.price)*t.d; t = null; };
     for (let i=1;i<n;i++){
@@ -1988,7 +1989,7 @@ const Strat = {
       fCloud: Extra.get('fCloud') === 'on', fEma: Extra.get('fEma') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
       cloud: { conv:ichiP('classic','ichiConv'), base:ichiP('classic','ichiBase'), spanB:ichiP('classic','ichiSpanB'), shift:Math.max(0, ichiP('classic','ichiDisplacement')-1) } };
     const last = bricks[bricks.length-1], key = [state.symbol, state.tf, bricks.length, last && last.t, last && last.c, bricks[0] && bricks[0].t, JSON.stringify(o)].join('|');
-    if (this.key !== key){ this.key = key; this.cache = this.run(bricks, o); }
+    if (this.key !== key){ this.key = key; this.cache = this.run(bricks, o); this.real = this.run(bricks, { ...o, real:true }); }
     return this.cache;
   },
   usd(v){ return (v < -0.004 ? '-$' : '+$') + Math.abs(v).toFixed(2); },
@@ -2013,8 +2014,9 @@ const Strat = {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 10px sans-serif';
     const boxes = [];
     // y position jo kisi aur signal/label se na takraye
-    const place = (x, price, d, w) => {
-      let y = yToPx(price) + d*14;
+    const yPrice = (price, off) => ({ price, off });
+    const place = (x, at, d, w) => {
+      let y = yToPx(at.price) + at.off + d*16;
       while (boxes.some(q => Math.abs(q.x-x) < (q.w+w)/2 + 2 && Math.abs(q.y-y) < 14)) y += d*14;
       boxes.push({ x, y, w });
       return y;
@@ -2027,7 +2029,7 @@ const Strat = {
     // entry signal: sirf triangle ya arrow (d=1 buy, niche; d=-1 sell, upar)
     const mark = (i, price, d, color, live) => {
       const x = xToPx(i), y = yToPx(price) + d*11, tip = y - d*7 + (pulse && live ? d*hop() : 0);   // apni brick ke paas
-      boxes.push({ x, y, w:12 });
+      boxes.push({ x, y:y + d*4, w:18 });
       ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, tip);
       if (Extra.get('stratSym') === 'arrow'){
         for (const [dx,dy] of [[6,7],[2,7],[2,14],[-2,14],[-2,7],[-6,7]]) ctx.lineTo(x+dx, tip+d*dy);
@@ -2054,19 +2056,25 @@ const Strat = {
       const v = t.pts * Extra.get('lot') * Extra.get('contract') - Extra.get('spread');
       const text = ({ FLIP:'F', SMA:'SM' })[t.why] + ' $' + Math.abs(v).toFixed(2);
       ctx.font = '300 11px sans-serif';
-      const x = xToPx(i), y = place(x, price, d, ctx.measureText(text).width);
+      const x = xToPx(i), gap = all.some(n => n.entry === i) ? 26 : 0;   // usi brick par signal ho to label uske aage
+      const y = place(x, yPrice(price, d*gap), d, ctx.measureText(text).width + 8);
       ctx.fillStyle = v > 0.004 ? col.up : v < -0.004 ? col.down : '#8a90a6';
       const tw = ctx.measureText(text).width;
       ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.7; ctx.strokeRect(x - tw/2 - 4, y - 7, tw + 8, 14);
       ctx.fillText(text, x, y);
-      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, yToPx(price)); ctx.lineTo(x, y - d*7); ctx.stroke();
+      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, yToPx(price) + d*gap); ctx.lineTo(x, y - d*7); ctx.stroke();
       ctx.font = 'bold 10px sans-serif';
     };
+    // pehle saare signal, taaki labels unse bach kar lagen
+    for (const t of all){
+      if (t.entry < a || t.entry > b) continue;
+      const e = bricks[t.entry];
+      mark(t.entry, t.d > 0 ? Math.min(e.o,e.c) : Math.max(e.o,e.c), t.d, t.d > 0 ? col.up : col.down, t === lastTrade);
+    }
     for (const t of all){
       const end = t.exit == null ? bricks.length-1 : t.exit;
       if (end < a || t.entry > b) continue;
       const e = bricks[t.entry];
-      mark(t.entry, t.d > 0 ? Math.min(e.o,e.c) : Math.max(e.o,e.c), t.d, t.d > 0 ? col.up : col.down, t === lastTrade);
       if (t.exit != null){ const x = bricks[t.exit]; outline(t.exit, '#9ca3af', all.some(n => n.entry === t.exit) ? 2 : 0); exitLabel(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, t); cross(t.exit, t === lastExit); }
     }
     const rows = this.money(all);
@@ -2075,6 +2083,8 @@ const Strat = {
       'Profit ' + rows.win + ' trades ' + this.usd(rows.gain) + '  |  Loss ' + rows.loss + ' trades ' + this.usd(rows.lost),
       'Breakeven ' + rows.even + ' trades ' + this.usd(rows.evenSum) + '  |  Spread $' + rows.spread.toFixed(2) + '/trade',
     ];
+    const q = this.money(this.real || []);
+    lines.push('Real fill (andaza): $' + q.balance.toFixed(2) + '  (Profit ' + q.win + ' | Loss ' + q.loss + ' | BE ' + q.even + ')');
     if (rows.blown) lines.push('Balance khatam: baaki trades nahi gine');
     if (Extra.get('fCloud') === 'on' || Extra.get('fEma') === 'on') lines.push('Filter:' + (Extra.get('fCloud') === 'on' ? ' Cloud' : '') + (Extra.get('fEma') === 'on' ? ' EMA' : ''));
     const boxW = Math.max(...lines.map(l => ctx.measureText(l).width)) + 12, boxY = R.h - R.padBottom - 6 - lines.length*14;
