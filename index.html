@@ -87,7 +87,9 @@ html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
 
 /* ===== MAIN AREA ===== */
 #main{flex:1; position:relative; overflow:hidden; display:flex;}
-#chartWrap{flex:1; position:relative; min-width:0;}
+#chartWrap{flex:1; position:relative; min-width:0; min-height:0;}
+#main{flex-direction:column;}
+#stochPane{flex:0 0 34%; min-height:90px; display:none; border-top:1px solid var(--border);}
 #latBadge{position:absolute; left:78px; bottom:35px; z-index:6; padding:2px 7px; border-radius:10px; font:600 10px/1.5 ui-monospace,Menlo,monospace; color:#8fa0c0; background:rgba(10,14,30,.55); pointer-events:none; letter-spacing:.2px;}
 canvas{display:block; touch-action:none;}
 #priceLabel{position:absolute; right:0; background:var(--accent); color:#fff; font-size:12px;
@@ -358,6 +360,15 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
 
 .kzSub{font-size:12px; font-weight:800; margin:12px 0 4px; padding-top:8px; border-top:1px solid var(--border); color:var(--text);}
 .rng{display:flex; align-items:center; gap:8px;} .rng input[type=range]{width:105px;} .rng span{min-width:30px; text-align:right; font-size:12px;}
+
+/* bottom bar: zoom, latency, live */
+#bottomBar{flex:none; display:flex; align-items:center; gap:10px; min-height:42px; padding:3px 10px calc(3px + env(safe-area-inset-bottom, 0px));}
+#bottomBar #zoomBox, #bottomBar #latBadge, #bottomBar #btnLive{position:static !important; margin:0;}
+#bottomBar #btnLive{margin-left:auto;}
+/* handle between chart and stochastic (takes no height, so the background stays continuous) */
+#stochGrip{flex:0 0 0; position:relative; z-index:8; display:none;}
+#stochGrip::before{content:""; position:absolute; left:0; right:0; top:-11px; height:22px; cursor:ns-resize; touch-action:none;}
+#stochGrip::after{content:""; position:absolute; left:50%; top:-3px; width:44px; height:5px; margin-left:-22px; border-radius:3px; background:var(--muted); opacity:.55; pointer-events:none;}
 </style>
 </head>
 <body>
@@ -400,9 +411,9 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
       <canvas id="chartCanvas"></canvas>
       <div id="priceLabel" style="display:none;"></div>
       <div id="brickProg"></div>
-      <div id="latBadge" title="Feed latency">⚡ — ms</div>
-      <button id="btnLive" title="Jump to latest brick">⏭ Live</button>
-      <div id="zoomBox"><button id="zoomIn" title="Zoom in">+</button><button id="zoomOut" title="Zoom out">−</button></div>
+      
+      
+      
       <div id="crosshairInfo" style="display:none;"></div>
       <div id="fpTable"></div>
       <div id="fsInfo" style="display:none;">
@@ -420,7 +431,9 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnICHI">Ichimoku</button>
         <button class="chip-btn" id="btnALLI">Alligator</button>
-        <button class="chip-btn" id="btnFRAC">Fractals</button>
+        <button class="chip-btn" id="btnSTOCH">Stochastic</button>
+        <button class="chip-btn" id="btnSMA">SMA</button>
+        <button class="chip-btn" id="btnBB">Bollinger Bands</button>
         <button class="chip-btn" id="btnZLK">ZLEMA (Kalman)</button>
         <button class="chip-btn" id="btnSessionBreaks">Sessions</button>
       </div>
@@ -430,6 +443,13 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <button class="chip-btn" id="btnClearDrawings">🗑 Clear Drawings</button>
       </div>
     </div>
+    <div id="stochGrip" title="Drag to resize"></div>
+    <div id="stochPane"><canvas id="stochCanvas"></canvas></div>
+  </div>
+  <div id="bottomBar">
+    <div id="zoomBox"><button id="zoomIn" title="Zoom in">+</button><button id="zoomOut" title="Zoom out">−</button></div>
+    <div id="latBadge" title="Feed latency">⚡ — ms</div>
+    <button id="btnLive" title="Jump to latest brick">⏭ Live</button>
   </div>
 
   <div id="drawerBackdrop"></div>
@@ -530,8 +550,24 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div id="ichiSection"></div>
     <h4>Alligator</h4>
     <div id="alliSection"></div>
-    <h4>Fractals</h4>
-    <div id="fracSection"></div>
+    <h4>Stochastic</h4>
+    <div class="row">%K length <input type="number" data-x="stK" value="14" min="1" max="300" step="1"></div>
+    <div class="row">%K smoothing <input type="number" data-x="stKs" value="1" min="1" max="300" step="1"></div>
+    <div class="row">%D smoothing <input type="number" data-x="stD" value="3" min="1" max="300" step="1"></div>
+    <h4>SMA &amp; Bollinger Bands</h4>
+    <div class="row">Apply on <select data-x="xSrc"><option value="price">Price</option><option value="stoch">Stochastic %K</option></select></div>
+    <div class="row">BB mid line <select data-x="bbMid"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">BB band colour <input type="color" data-x="bbColor" value="#9ca3af"></div>
+    <div class="row">BB band thickness <input type="number" data-x="bbWidth" value="1.3" min="0.5" max="8" step="0.1"></div>
+    <div class="row">BB band style <select data-x="bbStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></div>
+    <div class="row">BB mid colour <input type="color" data-x="bbMidColor" value="#f97316"></div>
+    <div class="row">BB mid thickness <input type="number" data-x="bbMidWidth" value="1.3" min="0.5" max="8" step="0.1"></div>
+    <div class="row">BB mid style <select data-x="bbMidStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></div>
+    <div class="row">BB fill colour <input type="color" data-x="bbFill" value="#94a3b8"></div>
+    <div class="row">BB fill opacity % <input type="number" data-x="bbFillOp" value="12" min="0" max="100" step="1"></div>
+    <div class="row">SMA length <input type="number" data-x="smaLen" value="7" min="1" max="300" step="1"></div>
+    <div class="row">BB length <input type="number" data-x="bbLen" value="5" min="1" max="300" step="1"></div>
+    <div class="row">BB std dev <input type="number" data-x="bbMult" value="2" min="0.1" max="10" step="0.1"></div>
 
     <h4>ZLEMA + Kalman</h4>
     <div class="row">Calculation mode <select data-src="zlk"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
@@ -716,7 +752,7 @@ const state = {
     ema: [ { period:9, color:'#f5a623', on:true, width:1.3, style:'solid' }, { period:20, color:'#3b82f6', on:true, width:1.3, style:'solid' }, { period:50, color:'#a78bfa', on:true, width:1.3, style:'solid' }, { period:200, color:'#dc2626', on:true, width:1.3, style:'solid' } ],
     ichimoku: false,
     ichiStyle: null, // classic Ichimoku: per-component look, null = defaults (see ICHI_LOOK)
-    alligator: false, fractals: false,
+    alligator: false, stochOn: true, smaOn: true, bbOn: true,
     zlema: false,
     zlkOn: false,
     zlk: [ { period:21, color:'#00bcd4', on:true, width:1.6, style:'solid' }, { period:55, color:'#e91e63', on:true, width:1.6, style:'solid' } ],
@@ -1748,12 +1784,11 @@ function smma(src, len){
   }
   return out;
 }
-const AF_DEF = { alliSig:true, alliBuy:'#00c853', alliSell:'#ff1744', alliSize:1.1,
-  fracN:2, fracUp:'#00897b', fracDn:'#d81b60', fracSize:1 };
+const AF_DEF = { alliSig:true, alliBuy:'#00c853', alliSell:'#ff1744', alliSize:1.1 };
 const afS = k => { const v = state.settings[k]; return (v === undefined || v === null || v === '' || Number.isNaN(v)) ? AF_DEF[k] : v; };
 const alliL = (k, f, d) => { const v = state.settings['alli'+k+f]; return (v === undefined || v === '' || Number.isNaN(v)) ? d : v; };
 function buildAlliSection(){
-  const box = document.getElementById('alliSection'), fb = document.getElementById('fracSection'); if (!box || !fb) return;
+  const box = document.getElementById('alliSection'); if (!box) return;
   const row = (label, key, type, val, extra) => '<div class="row">' + label + ' ' + (type === 'select'
     ? '<select data-k="' + key + '">' + ['solid','dashed','dotted'].map(o => '<option' + (o === val ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>'
     : '<input type="' + type + '" data-k="' + key + '" ' + (type === 'checkbox' ? (val ? 'checked' : '') : 'value="' + val + '"') + ' ' + (extra || '') + '>') + '</div>';
@@ -1766,13 +1801,137 @@ function buildAlliSection(){
       row(n + ' style', 'alli'+k+'Style', 'select', alliL(k,'Style','solid'))).join('') +
     row('Buy / Sell signals', 'alliSig', 'checkbox', afS('alliSig')) + row('Buy colour', 'alliBuy', 'color', afS('alliBuy')) +
     row('Sell colour', 'alliSell', 'color', afS('alliSell')) + row('Signal size', 'alliSize', 'number', afS('alliSize'), 'min="0.5" max="4" step="0.1"');
-  fb.innerHTML = row('Bricks on each side', 'fracN', 'number', afS('fracN'), 'min="1" max="20"') + row('Up fractal colour', 'fracUp', 'color', afS('fracUp')) +
-    row('Down fractal colour', 'fracDn', 'color', afS('fracDn')) + row('Fractal size', 'fracSize', 'number', afS('fracSize'), 'min="0.5" max="4" step="0.1"');
-  [box, fb].forEach(b => b.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
+  [box].forEach(b => b.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
     state.settings[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
     saveLayout(); Indicators.recompute(); Render.draw();
   }));
 }
+
+/* ===== Stochastic pane + SMA + Bollinger Bands (calculated on Renko bricks) ===== */
+const Extra = {
+  def: { stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12 },
+  get(k){ const v = state.settings[k]; return (v === undefined || v === '' || Number.isNaN(v)) ? this.def[k] : v; },
+  len(k){ return Math.max(1, Math.round(this.get(k))); },
+  bind(){
+    document.querySelectorAll('[data-x]').forEach(el => {
+      el.value = this.get(el.dataset.x);
+      el.onchange = () => { state.settings[el.dataset.x] = el.type === 'number' ? parseFloat(el.value) : el.value; saveLayout(); Render.draw(); };
+    });
+  },
+  // window of n values ending at i; null until enough data
+  win(fn, i, n){ const a = []; for (let j=i-n+1;j<=i;j++){ const v = j < 0 ? null : fn(j); if (v == null) return null; a.push(v); } return a; },
+  avg(a){ return a ? a.reduce((x,y)=>x+y,0)/a.length : null; },
+  line(ctx, a, b, xToPx, yToPx, fn, color, width, style){
+    ctx.strokeStyle = color; ctx.lineWidth = width || 1.3; ctx.setLineDash(style === 'dashed' ? [6,4] : style === 'dotted' ? [2,3] : []); ctx.beginPath();
+    let pen = false;
+    for (let i=a;i<=b;i++){
+      const v = fn(i);
+      if (v == null){ pen = false; continue; }
+      pen ? ctx.lineTo(xToPx(i), yToPx(v)) : ctx.moveTo(xToPx(i), yToPx(v));
+      pen = true;
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  },
+  overlays(ctx, src, a, b, xToPx, yToPx){
+    const ind = state.indicators;
+    if (ind.smaOn){ const n = this.len('smaLen'); this.line(ctx, a, b, xToPx, yToPx, i => this.avg(this.win(src, i, n)), '#a855f7'); }
+    if (ind.bbOn){
+      const n = this.len('bbLen'), m = this.get('bbMult');
+      const band = k => i => { const w = this.win(src, i, n); if (!w) return null; const mu = this.avg(w);
+        return mu + k*m*Math.sqrt(this.avg(w.map(v => (v-mu)*(v-mu)))); };
+      // shaded area between upper and lower band
+      const up = band(1), dn = band(-1), pts = [];
+      for (let i=a;i<=b;i++){ const u = up(i), l = dn(i); if (u != null) pts.push([xToPx(i), yToPx(u), yToPx(l)]); }
+      if (pts.length > 1){
+        ctx.beginPath();
+        pts.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+        for (let j=pts.length-1;j>=0;j--) ctx.lineTo(pts[j][0], pts[j][2]);
+        ctx.fillStyle = hexRgba(this.get('bbFill'), this.get('bbFillOp')/100); ctx.fill();
+      }
+      this.line(ctx, a, b, xToPx, yToPx, up, this.get('bbColor'), this.get('bbWidth'), this.get('bbStyle'));
+      this.line(ctx, a, b, xToPx, yToPx, dn, this.get('bbColor'), this.get('bbWidth'), this.get('bbStyle'));
+      if (this.get('bbMid') === 'on') this.line(ctx, a, b, xToPx, yToPx, band(0), this.get('bbMidColor'), this.get('bbMidWidth'), this.get('bbMidStyle'));
+    }
+  },
+  visible(){
+    const ind = state.indicators;
+    return !!(ind.stochOn || (this.get('xSrc') === 'stoch' && (ind.smaOn || ind.bbOn)));
+  },
+  // returns true when the pane was just shown/hidden and the chart has already been redrawn
+  layout(R){
+    const show = this.visible(), pane = document.getElementById('stochPane');
+    R.padBottom = show ? 4 : 22; // with the pane open, the time scale moves to the very bottom
+    const changed = show !== (pane.style.display === 'block');
+    if (changed) pane.style.display = show ? 'block' : 'none';
+    const grip = document.getElementById('stochGrip');
+    grip.style.display = show ? 'block' : 'none';
+    pane.style.flexBasis = ((state.settings.stochH || 0.34) * 100) + '%';
+    R.paneH = show ? pane.clientHeight : 0;
+    if (changed) R.resize();
+    return changed;
+  },
+  draw(R, series, a, b, xToPx, yToPx){
+    const ind = state.indicators, onStoch = this.get('xSrc') === 'stoch';
+    if (!onStoch){
+      const c = R.ctx; c.save(); c.beginPath(); c.rect(0, R.padTop, R.w-R.padRight, R.h-R.padTop-R.padBottom); c.clip();
+      this.overlays(c, i => series[i] ? series[i].c : null, a, b, xToPx, yToPx); c.restore();
+    }
+    if (!this.visible()) return;
+    const pane = document.getElementById('stochPane');
+    const cv = document.getElementById('stochCanvas'), w = pane.clientWidth, h = pane.clientHeight, dpr = R.dpr || 1;
+    cv.width = w*dpr; cv.height = h*dpr; cv.style.width = w+'px'; cv.style.height = h+'px';
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+    const z = state.settings.stochZoom || 1, mid = 16 + (h-40)/2;
+    const y = v => mid + (50-v)/100*(h-40)*z;
+    R.drawBackground(ctx, state.theme === 'dark', R.h);
+    ctx.font = '10px sans-serif'; ctx.fillStyle = '#8a90a6'; ctx.strokeStyle = 'rgba(138,144,166,.35)';
+    ctx.setLineDash([4,4]);
+    for (const v of [80,50,20]){ if (y(v) < 14 || y(v) > h-18) continue; ctx.beginPath(); ctx.moveTo(0,y(v)); ctx.lineTo(w-R.padRight,y(v)); ctx.stroke(); ctx.fillText(v, w-R.padRight+6, y(v)+3); }
+    ctx.setLineDash([]);
+    const n = this.len('stK');
+    const raw = i => {
+      if (i < n-1 || !series[i]) return null;
+      let hi = -Infinity, lo = Infinity;
+      for (let j=i-n+1;j<=i;j++){ hi = Math.max(hi, hiOf(series[j])); lo = Math.min(lo, loOf(series[j])); }
+      return hi === lo ? 50 : (series[i].c-lo)/(hi-lo)*100;
+    };
+    const k = i => this.avg(this.win(raw, i, this.len('stKs')));
+    const d = i => this.avg(this.win(k, i, this.len('stD')));
+    ctx.fillText('Stoch ' + n + ', ' + this.len('stKs') + ', ' + this.len('stD'), 6, 11);
+    ctx.save(); ctx.beginPath(); ctx.rect(0,14,w-R.padRight,h-32); ctx.clip();
+    if (ind.stochOn){ this.line(ctx, a, b, xToPx, y, d, '#f97316'); this.line(ctx, a, b, xToPx, y, k, '#2962ff'); }
+    if (onStoch) this.overlays(ctx, k, a, b, xToPx, y);
+    ctx.restore();
+    R.drawTimeAxis(ctx, series, a, b, xToPx); ctx.textAlign = 'left';
+    // latest %K: dot on the line and a value tag on the right scale
+    const last = ind.stochOn ? k(b) : null;
+    if (last != null && y(last) >= 8 && y(last) <= h-18){
+      ctx.fillStyle = '#2962ff';
+      ctx.beginPath(); ctx.arc(xToPx(b), y(last), 3, 0, 7); ctx.fill();
+      ctx.fillRect(w-R.padRight, y(last)-8, R.padRight, 16);
+      ctx.fillStyle = '#fff'; ctx.fillText(last.toFixed(2), w-R.padRight+6, y(last)+3);
+    }
+    const ch = state.crosshair;
+    if (ch){
+      const i = Math.min(b, Math.max(a, ch.idx)), x = xToPx(i);
+      ctx.strokeStyle = state.theme === 'dark' ? 'rgba(160,170,255,.5)' : '#787b86'; ctx.lineWidth = 1; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); if (ch.py != null){ ctx.moveTo(0, ch.py); ctx.lineTo(w-R.padRight, ch.py); } ctx.stroke(); ctx.setLineDash([]);
+      const kv = k(i), dv = d(i);
+      if (kv != null && dv != null){ ctx.fillStyle = '#8a90a6'; ctx.fillText('%K ' + kv.toFixed(2) + '   %D ' + dv.toFixed(2), 100, 11); }
+      const bar = series[i];
+      if (bar){
+        const t = CFG.tfMs[state.tf] >= 86400000 ? fmtDateIST(bar.t) : fmtTimeIST(bar.t, false), tw = ctx.measureText(t).width + 12;
+        ctx.fillStyle = '#171c40'; ctx.fillRect(x-tw/2, h-18, tw, 18);
+        ctx.fillStyle = '#fff'; ctx.fillText(t, x-tw/2+6, h-6);
+      }
+      if (ch.py != null){
+        const v = Math.max(0, Math.min(100, 50 - (ch.py-mid)*100/((h-40)*z)));
+        ctx.fillStyle = '#171c40'; ctx.fillRect(w-R.padRight, ch.py-9, R.padRight, 18);
+        ctx.fillStyle = '#fff'; ctx.fillText(v.toFixed(2), w-R.padRight+4, ch.py+3);
+      }
+    }
+  }
+};
 
 const Indicators = {
   ema: {},        // period -> array
@@ -1802,7 +1961,6 @@ const Indicators = {
     if (ind.zlkOn) this.fromSource('zlk','computeZlkOnRenkoBricks','zlkRenko');
     if (ind.ichimoku){ this.computeIchimoku(c); this.fromSource('ichi','computeIchimokuOnRenkoBricks','ichimokuRenko'); }
     if (ind.alligator) this.fromSource('alli','computeAlligator','alligatorRenko');
-    if (ind.fractals) this.computeFractals(state.classicRenkoBricks);
     if (ind.supertrend){
       this.atr = atrSeries(c, 14);
       this.computeSupertrend(c);
@@ -2005,19 +2163,6 @@ const Indicators = {
       if (d && d !== last){ sig.push({ i, d }); last = d; }
     }
     this.alligatorSig = sig;
-  },
-  computeFractals(bricks){
-    const n = Math.max(1, Math.round(afS('fracN'))), out = [];
-    for (let i=n;i<bricks.length-n;i++){
-      let up = true, dn = true;
-      for (let k=1;k<=n;k++){
-        if (!(hiOf(bricks[i]) > hiOf(bricks[i-k]) && hiOf(bricks[i]) >= hiOf(bricks[i+k]))) up = false;
-        if (!(loOf(bricks[i]) < loOf(bricks[i-k]) && loOf(bricks[i]) <= loOf(bricks[i+k]))) dn = false;
-      }
-      if (up) out.push({ i, d:1 });
-      if (dn) out.push({ i, d:-1 });
-    }
-    this.fractalPts = out;
   },
 
   // ---- Classic Supertrend (ATR bands + trailing flip) ----
@@ -2255,6 +2400,50 @@ const Render = {
 
   bindInteractions(){
     const cv = this.canvas;
+    // drag the handle to make the stochastic area bigger or smaller
+    const grip = document.getElementById('stochGrip');
+    let gripOn = false;
+    grip.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gripOn = true; grip.setPointerCapture(e.pointerId); });
+    grip.addEventListener('pointermove', e => {
+      if (!gripOn) return;
+      const r = document.getElementById('main').getBoundingClientRect();
+      state.settings.stochH = Math.min(0.7, Math.max(0.15, (r.bottom - e.clientY) / r.height));
+      document.getElementById('stochPane').style.flexBasis = (state.settings.stochH * 100) + '%';
+      this.resize();
+    });
+    const gripEnd = () => { if (gripOn){ gripOn = false; saveLayout(); } };
+    grip.addEventListener('pointerup', gripEnd); grip.addEventListener('pointercancel', gripEnd);
+    grip.addEventListener('mousemove', e => e.stopPropagation());
+    const sc = document.getElementById('stochCanvas');
+    const onStochScale = x => x - sc.getBoundingClientRect().left > this.w - this.padRight;
+    const zoomStoch = f => { state.settings.stochZoom = Math.min(8, Math.max(0.4, (state.settings.stochZoom || 1) * f)); this.draw(); };
+    const resetStoch = () => { state.settings.stochZoom = 1; saveLayout(); this.draw(); };
+    let scaleY = null, tapAt = 0;
+    sc.addEventListener('touchstart', e => {
+      e.preventDefault(); const t = e.touches[0]; if (!t) return;
+      if (onStochScale(t.clientX)){
+        scaleY = t.clientY;
+        if (Date.now() - tapAt < 300) resetStoch();
+        tapAt = Date.now();
+      } else { scaleY = null; this.updateCrosshair(t.clientX, t.clientY); }
+    }, { passive:false });
+    sc.addEventListener('touchmove', e => {
+      e.preventDefault(); const t = e.touches[0]; if (!t) return;
+      if (scaleY != null){ zoomStoch(Math.exp((scaleY - t.clientY) * 0.006)); scaleY = t.clientY; }
+      else this.updateCrosshair(t.clientX, t.clientY);
+    }, { passive:false });
+    sc.addEventListener('touchend', e => {
+      e.preventDefault();
+      if (scaleY != null){ scaleY = null; saveLayout(); }
+      state.crosshair = null; this.draw();
+    }, { passive:false });
+    // mouse: drag or wheel on the scale, double-click to reset
+    let mouseY = null;
+    sc.addEventListener('mousedown', e => { if (onStochScale(e.clientX)) mouseY = e.clientY; });
+    window.addEventListener('mousemove', e => { if (mouseY != null){ zoomStoch(Math.exp((mouseY - e.clientY) * 0.006)); mouseY = e.clientY; } });
+    window.addEventListener('mouseup', () => { if (mouseY != null){ mouseY = null; saveLayout(); } });
+    sc.addEventListener('wheel', e => { if (!onStochScale(e.clientX)) return; e.preventDefault(); zoomStoch(e.deltaY > 0 ? 0.92 : 1.08); saveLayout(); }, { passive:false });
+    sc.addEventListener('dblclick', e => { if (onStochScale(e.clientX)) resetStoch(); });
     let dragging=false, lastX=0;
     let draggingScale=false, lastY=0;
     const onPriceScale = (clientX) => {
@@ -2448,7 +2637,9 @@ const Render = {
     const x = clientX-rect.left, y = clientY-rect.top;
     const info = document.getElementById('crosshairInfo');
     const series = state.chartType==='renko' ? state.classicRenkoBricks : state.candles;
-    if (!series.length || x> this.w-this.padRight || x<0 || y<0 || y>this.h-this.padBottom){
+    const pane = document.getElementById('stochPane'), pr = pane.getBoundingClientRect();
+    const inPane = pr.height > 0 && clientY >= pr.top && clientY <= pr.bottom;
+    if (!series.length || x> this.w-this.padRight || x<0 || (!inPane && (y<0 || y>this.h-this.padBottom))){
       info.style.display='none';
       if (state.crosshair){ state.crosshair=null; this.draw(); }
       return;
@@ -2457,7 +2648,7 @@ const Render = {
     const bar = series[idx];
     if (!bar){ info.style.display='none'; state.crosshair=null; return; }
     info.style.display='none'; // no readout box any more — open/close is drawn right above the selected brick
-    state.crosshair = { x, y, idx };
+    state.crosshair = { x, y, idx, py: inPane ? clientY - pr.top : null };
     this.draw();
   },
 
@@ -2531,6 +2722,7 @@ const Render = {
   },
   drawNow(){
     const ctx = this.ctx;
+    if (Extra.layout(this)) return;
     try{ SigFX.begin(); }catch(e){}
     ctx.clearRect(0,0,this.w,this.h);
     const isDark = state.theme==='dark';
@@ -2584,7 +2776,6 @@ const Render = {
       if (state.renkoOverlay) this.drawPriceLineOnRenko(ctx, visible, startIdx, xToPx, yToPx);
       if (state.indicators.ichimoku) Overlays.drawIchimokuOnRenko(ctx, startIdx, endIdx, xToPx, yToPx, 'classic');
       if (state.indicators.alligator) Overlays.drawAlligator(ctx, startIdx, endIdx, xToPx, yToPx);
-      if (state.indicators.fractals) Overlays.drawFractals(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.emaOn) Overlays.drawEMAOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.zlkOn) Overlays.drawZlkOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) Overlays.drawSupertrendOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
@@ -2600,6 +2791,8 @@ const Render = {
       if (state.indicators.zlema) Overlays.drawZlema(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.reversalZones) Overlays.drawReversalZones(ctx, startIdx, endIdx, xToPx, yToPx);
     }
+
+    Extra.draw(this, series, startIdx, endIdx, xToPx, yToPx);
 
     // price scale (right side)
     const lastBrickClose = visible[visible.length-1].c;
@@ -2693,15 +2886,17 @@ const Render = {
     // vertical line snapped to the nearest bar
     ctx.beginPath(); ctx.moveTo(vx, this.padTop); ctx.lineTo(vx, plotBottom); ctx.stroke();
     // horizontal line follows the raw cursor/finger position
-    ctx.beginPath(); ctx.moveTo(0, ch.y); ctx.lineTo(plotRight, ch.y); ctx.stroke();
+    if (ch.py == null){ ctx.beginPath(); ctx.moveTo(0, ch.y); ctx.lineTo(plotRight, ch.y); ctx.stroke(); }
     ctx.setLineDash([]);
 
+    if (ch.py == null){
     // price label on the right axis
     const price = max - (ch.y-this.padTop)/(plotBottom-this.padTop)*(max-min);
     ctx.fillStyle = '#171c40'; ctx.fillRect(plotRight, ch.y-9, this.padRight, 18);
     ctx.fillStyle = '#ffffff'; ctx.font='9px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='middle';
     ctx.fillText(this.axisFmt(price), plotRight+3, ch.y);
     ctx.textBaseline='alphabetic';
+    }
 
     // open / close of the selected brick, drawn just above it
     const sel = series[idx];
@@ -2727,8 +2922,8 @@ const Render = {
 
     // time label on the bottom axis
     const bar = series[idx];
-    if (bar){
-      const label = CFG.tfMs[state.tf] >= 86400000 ? fmtDateIST(bar.t) : fmtTimeIST(bar.t, CFG.tfMs[state.tf]<60000);
+    if (bar && !this.paneH){
+      const label = CFG.tfMs[state.tf] >= 86400000 ? fmtDateIST(bar.t) : fmtTimeIST(bar.t, false);
       ctx.font='10px sans-serif';
       const tw = ctx.measureText(label).width + 12;
       ctx.fillStyle = '#171c40'; ctx.fillRect(vx-tw/2, plotBottom, tw, 18);
@@ -2893,8 +3088,8 @@ const Render = {
   },
   // Chart backdrop. Style is chosen in Settings > Appearance > Chart Background.
   // Painted once into an offscreen canvas and re-used until size / theme / style / symbol / timeframe changes.
-  drawBackground(ctx, dark){
-    const w = this.w, h = this.h, dpr = this.dpr || 1;
+  drawBackground(ctx, dark, offsetY){
+    const w = this.w, h = this.h + (this.paneH || 0), dpr = this.dpr || 1;
     const style = state.settings.bgStyle || 'honey';
     const sym = (typeof displaySymbol === 'function' ? displaySymbol(state.symbol) : state.symbol) || '';
     const key = [w, h, dpr, dark?1:0, style, style==='custom' ? state.settings.bgColor : '', style==='glow' ? sym+state.tf : ''].join('|');
@@ -2949,7 +3144,7 @@ const Render = {
       }
       this._bg = { key, cv };
     }
-    ctx.drawImage(this._bg.cv, 0, 0, w, h);
+    ctx.drawImage(this._bg.cv, 0, -(offsetY || 0), w, h);
   },
   // rounded-rect path (all four corners) — used for Renko bricks
   rrPath(ctx, x, y, w, h, r){
@@ -3132,8 +3327,10 @@ const Render = {
   },
 
   drawTimeAxis(ctx, series, startIdx, endIdx, xToPx){
+    if (ctx === this.ctx && this.paneH) return;
+    const axisY = (ctx === this.ctx ? this.h : this.paneH) - 6;
     ctx.fillStyle='#787b86'; ctx.font='10px sans-serif'; ctx.textAlign='center';
-    const daily = CFG.tfMs[state.tf] >= 86400000, sec = CFG.tfMs[state.tf] < 60000;
+    const daily = CFG.tfMs[state.tf] >= 86400000, sec = false;
     const plotRight = this.w - this.padRight;
     let lastLeft = Infinity, lastTxt = '';
     // walk right-to-left so the newest labels stay put while panning; skip any label that would touch its neighbour
@@ -3144,7 +3341,7 @@ const Render = {
       if (label === lastTxt) continue;
       const w = ctx.measureText(label).width;
       if (x + w/2 + 10 > lastLeft) continue;
-      ctx.fillText(label, x, this.h-6);
+      ctx.fillText(label, x, axisY);
       lastLeft = x - w/2; lastTxt = label;
     }
   },
@@ -3380,18 +3577,6 @@ const Overlays = {
         ctx.beginPath(); ctx.moveTo(x, y - d*sz); ctx.lineTo(x - sz, y + d*sz*0.6); ctx.lineTo(x + sz, y + d*sz*0.6); ctx.fill();
         ctx.textBaseline = d > 0 ? 'top' : 'bottom'; ctx.fillText(d > 0 ? 'BUY' : 'SELL', x, y + d*sz);
       }
-    }
-    ctx.restore();
-  },
-  drawFractals(ctx, startIdx, endIdx, xToPx, yToPx){
-    const bricks = state.classicRenkoBricks, sz = 4 * afS('fracSize');
-    ctx.save();
-    ctx.beginPath(); ctx.rect(0, Render.padTop, Render.w - Render.padRight, Render.h - Render.padTop - Render.padBottom); ctx.clip();
-    for (const {i, d} of Indicators.fractalPts || []){
-      const b = bricks[i]; if (!b || i < startIdx || i > endIdx) continue;
-      const x = xToPx(i), y = yToPx(d > 0 ? hiOf(b) : loOf(b)) - d * (sz + 3);
-      ctx.fillStyle = afS(d > 0 ? 'fracUp' : 'fracDn');
-      ctx.beginPath(); ctx.moveTo(x, y - d*sz); ctx.lineTo(x - sz, y + d*sz); ctx.lineTo(x + sz, y + d*sz); ctx.fill();
     }
     ctx.restore();
   },
@@ -3952,7 +4137,7 @@ function bindUI(){
     Render.draw();
   };
   document.addEventListener('click', ()=>{ indicatorDropdown.classList.add('hidden'); drawDropdown.classList.add('hidden'); });
-  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnICHI:'ichimoku', btnALLI:'alligator', btnFRAC:'fractals', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
+  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnICHI:'ichimoku', btnALLI:'alligator', btnSTOCH:'stochOn', btnSMA:'smaOn', btnBB:'bbOn', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
   Object.entries(toggleMap).forEach(([btnId,key])=>{
     const btn = document.getElementById(btnId);
     if (!btn) return;
@@ -4462,7 +4647,8 @@ function syncUIFromState(){
   document.getElementById('btnICHI').classList.toggle('active', !!state.indicators.ichimoku);
   try{ buildIchiSection('classic'); buildAlliSection(); bindSourceToggles(); }catch(e){ console.error(e); }
   document.getElementById('btnALLI').classList.toggle('active', !!state.indicators.alligator);
-  document.getElementById('btnFRAC').classList.toggle('active', !!state.indicators.fractals);
+  ['STOCH:stochOn','SMA:smaOn','BB:bbOn'].forEach(p=>{ const [id,k]=p.split(':'); document.getElementById('btn'+id).classList.toggle('active', !!state.indicators[k]); });
+  Extra.bind();
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   const map = { rlMode:'rlMode', rlSize:'rlSize',
     boxAtrMetal:'boxAtrMetal', boxHoursMetal:'boxHoursMetal', boxAtrCrypto:'boxAtrCrypto', boxHoursCrypto:'boxHoursCrypto', boxDivisor:'boxDivisor', rlDivisor:'rlDivisor',
