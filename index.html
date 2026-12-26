@@ -2005,6 +2005,11 @@ const Strat = {
       // move further from the brick until the label no longer touches another one
       while (boxes.some(q => Math.abs(q.x-x) < (q.w+w)/2 + 2 && Math.abs(q.y-y) < 15)) y += d*15;
       boxes.push({ x, y, w });
+      // arrow tip on the exact brick, with a line from the label to it
+      const tip = yToPx(price) + d*2;
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.2; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(x, tip + d*6); ctx.lineTo(x, y - d*7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, tip); ctx.lineTo(x-4, tip + d*7); ctx.lineTo(x+4, tip + d*7); ctx.closePath(); ctx.fill();
       ctx.fillStyle = color; ctx.fillRect(x-w/2, y-7, w, 14); ctx.fillStyle = '#fff'; ctx.fillText(text, x, y);
     };
     for (const t of all){
@@ -2014,6 +2019,10 @@ const Strat = {
       t.stops.forEach(([i,p], j) => { const x = xToPx(i), y = yToPx(p); j ? (ctx.lineTo(x, yToPx(t.stops[j-1][1])), ctx.lineTo(x,y)) : ctx.moveTo(x,y); });
       ctx.lineTo(xToPx(end), yToPx(t.stops[t.stops.length-1][1])); ctx.stroke(); ctx.setLineDash([]);
       const e = bricks[t.entry];
+      // outline the brick that gave the signal
+      const bw = Math.max(4, Math.abs(xToPx(t.entry+1) - xToPx(t.entry)) * 0.96), top = yToPx(Math.max(e.o,e.c));
+      ctx.strokeStyle = state.theme === 'dark' ? '#fff' : '#131722'; ctx.lineWidth = 2;
+      ctx.strokeRect(xToPx(t.entry) - bw/2, top, bw, yToPx(Math.min(e.o,e.c)) - top);
       tag(t.entry, t.d > 0 ? Math.min(e.o,e.c) : Math.max(e.o,e.c), t.d, t.d > 0 ? 'BUY' : 'SELL', t.d > 0 ? col.up : col.down);
       if (t.exit != null && !(t.why === 'FLIP' && all.some(n => n.entry === t.exit))){ const x = bricks[t.exit]; tag(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, '✕ ' + t.why, '#64748b'); }
     }
