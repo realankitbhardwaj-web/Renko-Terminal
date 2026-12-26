@@ -557,7 +557,6 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">EMA trend filter <select data-x="fEma"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">Filter EMA fast <input type="number" data-x="fEmaFast" value="9" min="1" max="300" step="1"></div>
     <div class="row">Filter EMA slow <input type="number" data-x="fEmaSlow" value="26" min="1" max="300" step="1"></div>
-    <div class="row">Trailing stop (bricks) <input type="number" data-x="slBricks" value="3" min="1" max="20" step="1"></div>
     <div class="row">Starting balance ($) <input type="number" data-x="capital" value="100" min="0" step="1"></div>
     <div class="row">Lot size <input type="number" data-x="lot" value="0.01" min="0" step="0.01"></div>
     <div class="row">Spread per trade ($) <input type="number" data-x="spread" value="0" min="0" step="0.01"></div>
@@ -1955,7 +1954,6 @@ const Strat = {
     const flip = (i,d) => i>0 && (bricks[i].c-bricks[i].o)*d > 0 && (bricks[i-1].c-bricks[i-1].o)*d < 0;
     const signal = (i,d) => D[i]!=null && (K[i]-D[i])*d > 0 && (bricks[i].c-bricks[i].o)*d > 0 &&
       ((cross(i,d) && (flip(i,d) || flip(i-1,d))) || (flip(i,d) && cross(i-1,d)));
-    const trail = (i,d) => { const w = bricks.slice(Math.max(0,i-o.stop+1), i+1); return d > 0 ? Math.min(...w.map(lo)) : Math.max(...w.map(hi)); };
     // optional entry filters
     const ema = len => { let v = null; return close.map(c => v = v == null ? c : v + (c-v)*2/(len+1)); };
     const fast = o.fEma ? ema(o.fast) : null, slow = o.fEma ? ema(o.slow) : null;
@@ -1977,18 +1975,16 @@ const Strat = {
     for (let i=1;i<n;i++){
       const sig = signal(i,1) ? 1 : signal(i,-1) ? -1 : 0;
       if (t){
-        const d = t.d, stop = t.stops[t.stops.length-1][1];
-        if (d > 0 ? lo(bricks[i]) <= stop : hi(bricks[i]) >= stop) close_(i, d > 0 ? Math.min(stop, fill[i]) : Math.max(stop, fill[i]), 'SL');
-        else if (sma[i-1]!=null && (close[i-1]-sma[i-1])*d >= 0 && (close[i]-sma[i])*d < 0) close_(i, fill[i], 'SMA');
+        const d = t.d;
+        if (sma[i-1]!=null && (close[i-1]-sma[i-1])*d >= 0 && (close[i]-sma[i])*d < 0) close_(i, fill[i], 'SMA');
         else if (sig === -d) close_(i, fill[i], 'FLIP');
-        else { const s = trail(i,d); t.stops.push([i, d > 0 ? Math.max(stop,s) : Math.min(stop,s)]); }
       }
-      if (!t && sig && allowed(i,sig)){ t = { d:sig, entry:i, price:fill[i], stops:[[i, trail(i,sig)]] }; trades.push(t); }
+      if (!t && sig && allowed(i,sig)){ t = { d:sig, entry:i, price:fill[i] }; trades.push(t); }
     }
     return trades;
   },
   trades(bricks){
-    const o = { kLen:Extra.len('stK'), kS:Extra.len('stKs'), dS:Extra.len('stD'), sma:Extra.len('smaLen'), stop:Extra.len('slBricks'),
+    const o = { kLen:Extra.len('stK'), kS:Extra.len('stKs'), dS:Extra.len('stD'), sma:Extra.len('smaLen'),
       fCloud: Extra.get('fCloud') === 'on', fEma: Extra.get('fEma') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
       cloud: { conv:ichiP('classic','ichiConv'), base:ichiP('classic','ichiBase'), spanB:ichiP('classic','ichiSpanB'), shift:Math.max(0, ichiP('classic','ichiDisplacement')-1) } };
     const last = bricks[bricks.length-1], key = [state.symbol, state.tf, bricks.length, last && last.t, last && last.c, bricks[0] && bricks[0].t, JSON.stringify(o)].join('|');
@@ -2026,39 +2022,52 @@ const Strat = {
     // jis brick par signal/exit hai uska outline
     const outline = (i, color, pad = 0) => {
       const br = bricks[i], w = Math.max(4, Math.abs(xToPx(i+1) - xToPx(i)) * 0.96), top = yToPx(Math.max(br.o,br.c));
-      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(xToPx(i) - w/2 - pad, top - pad, w + pad*2, yToPx(Math.min(br.o,br.c)) - top + pad*2);
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(xToPx(i) - w/2 - pad, top - pad, w + pad*2, yToPx(Math.min(br.o,br.c)) - top + pad*2);
     };
     // entry signal: sirf triangle ya arrow (d=1 buy, niche; d=-1 sell, upar)
-    const mark = (i, price, d, color) => {
-      const x = xToPx(i), y = yToPx(price) + d*11, tip = y - d*7;   // hamesha apni brick se chipka
+    const mark = (i, price, d, color, live) => {
+      const x = xToPx(i), y = yToPx(price) + d*11, tip = y - d*7 + (pulse && live ? d*hop() : 0);   // apni brick ke paas
       boxes.push({ x, y, w:12 });
       ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, tip);
       if (Extra.get('stratSym') === 'arrow'){
         for (const [dx,dy] of [[6,7],[2,7],[2,14],[-2,14],[-2,7],[-6,7]]) ctx.lineTo(x+dx, tip+d*dy);
       } else { ctx.lineTo(x+6, tip+d*11); ctx.lineTo(x-6, tip+d*11); }
       ctx.closePath(); ctx.fill();
+      if (pulse && live) SigFX.kick();
+    };
+    // sirf sabse aakhri entry aur aakhri exit bounce karte hain
+    const pulse = SigFX.on() && SigFX.pulseOn(), lastTrade = all[all.length-1], lastExit = [...all].reverse().find(t => t.exit != null);
+    const hop = () => Math.abs(Math.sin(performance.now()/260))*9;
+    const cross = (i, live) => {
+      const br = bricks[i], x = xToPx(i), anim = pulse && live;
+      const y = (yToPx(br.o) + yToPx(br.c))/2 - (anim ? hop() : 0);
+      ctx.lineCap = 'round';
+      for (const [c,w] of [['#fff',4],['#131722',2]]){
+        ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
+        ctx.moveTo(x-4,y-4); ctx.lineTo(x+4,y+4); ctx.moveTo(x+4,y-4); ctx.lineTo(x-4,y+4); ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      if (anim) SigFX.kick();
     };
     // exit: patla text, F / SL / SM + amount bina +/-, profit green, loss red
     const exitLabel = (i, price, d, t) => {
       const v = t.pts * Extra.get('lot') * Extra.get('contract') - Extra.get('spread');
-      const text = ({ FLIP:'F', SL:'SL', SMA:'SM' })[t.why] + ' $' + Math.abs(v).toFixed(2);
+      const text = ({ FLIP:'F', SMA:'SM' })[t.why] + ' $' + Math.abs(v).toFixed(2);
       ctx.font = '300 11px sans-serif';
       const x = xToPx(i), y = place(x, price, d, ctx.measureText(text).width);
       ctx.fillStyle = v > 0.004 ? col.up : v < -0.004 ? col.down : '#8a90a6';
+      const tw = ctx.measureText(text).width;
+      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.7; ctx.strokeRect(x - tw/2 - 4, y - 7, tw + 8, 14);
       ctx.fillText(text, x, y);
-      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, yToPx(price)); ctx.lineTo(x, y - d*6); ctx.stroke();
+      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, yToPx(price)); ctx.lineTo(x, y - d*7); ctx.stroke();
       ctx.font = 'bold 10px sans-serif';
     };
     for (const t of all){
       const end = t.exit == null ? bricks.length-1 : t.exit;
       if (end < a || t.entry > b) continue;
-      ctx.strokeStyle = '#e11d77'; ctx.lineWidth = 1.2; ctx.setLineDash([4,3]); ctx.beginPath();
-      t.stops.forEach(([i,p], j) => { const x = xToPx(i), y = yToPx(p); j ? (ctx.lineTo(x, yToPx(t.stops[j-1][1])), ctx.lineTo(x,y)) : ctx.moveTo(x,y); });
-      ctx.lineTo(xToPx(end), yToPx(t.stops[t.stops.length-1][1])); ctx.stroke(); ctx.setLineDash([]);
       const e = bricks[t.entry];
-      outline(t.entry, t.d > 0 ? col.up : col.down);
-      mark(t.entry, t.d > 0 ? Math.min(e.o,e.c) : Math.max(e.o,e.c), t.d, t.d > 0 ? col.up : col.down);
-      if (t.exit != null){ const x = bricks[t.exit]; outline(t.exit, '#9ca3af', all.some(n => n.entry === t.exit) ? 2 : 0); exitLabel(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, t); }
+      mark(t.entry, t.d > 0 ? Math.min(e.o,e.c) : Math.max(e.o,e.c), t.d, t.d > 0 ? col.up : col.down, t === lastTrade);
+      if (t.exit != null){ const x = bricks[t.exit]; outline(t.exit, '#9ca3af', all.some(n => n.entry === t.exit) ? 2 : 0); exitLabel(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, t); cross(t.exit, t === lastExit); }
     }
     const rows = this.money(all);
     const lines = [
