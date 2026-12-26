@@ -434,6 +434,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <button class="chip-btn" id="btnSTOCH">Stochastic</button>
         <button class="chip-btn" id="btnSMA">SMA</button>
         <button class="chip-btn" id="btnBB">Bollinger Bands</button>
+        <button class="chip-btn" id="btnSTRAT">Stoch Strategy</button>
         <button class="chip-btn" id="btnZLK">ZLEMA (Kalman)</button>
         <button class="chip-btn" id="btnSessionBreaks">Sessions</button>
       </div>
@@ -550,6 +551,14 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div id="ichiSection"></div>
     <h4>Alligator</h4>
     <div id="alliSection"></div>
+    <h4>Stoch Strategy</h4>
+    <div class="row">Ichimoku cloud filter <select data-x="fCloud"><option value="off">Off</option><option value="on">On</option></select></div>
+    <div class="row">EMA trend filter <select data-x="fEma"><option value="off">Off</option><option value="on">On</option></select></div>
+    <div class="row">Filter EMA fast <input type="number" data-x="fEmaFast" value="9" min="1" max="300" step="1"></div>
+    <div class="row">Filter EMA slow <input type="number" data-x="fEmaSlow" value="26" min="1" max="300" step="1"></div>
+    <div class="row">Trailing stop (bricks) <input type="number" data-x="slBricks" value="3" min="1" max="20" step="1"></div>
+    <div class="row">Spread per trade (pips) <input type="number" data-x="spread" value="0" min="0" step="0.1"></div>
+    <div class="row">1 pip = price move <input type="number" data-x="pipSize" value="0.1" min="0.0001" step="0.01"></div>
     <h4>Stochastic</h4>
     <div class="row">%K length <input type="number" data-x="stK" value="14" min="1" max="300" step="1"></div>
     <div class="row">%K smoothing <input type="number" data-x="stKs" value="1" min="1" max="300" step="1"></div>
@@ -566,6 +575,9 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">BB fill colour <input type="color" data-x="bbFill" value="#94a3b8"></div>
     <div class="row">BB fill opacity % <input type="number" data-x="bbFillOp" value="12" min="0" max="100" step="1"></div>
     <div class="row">SMA length <input type="number" data-x="smaLen" value="7" min="1" max="300" step="1"></div>
+    <div class="row">SMA colour <input type="color" data-x="smaColor" value="#a855f7"></div>
+    <div class="row">SMA thickness <input type="number" data-x="smaWidth" value="1.3" min="0.5" max="8" step="0.1"></div>
+    <div class="row">SMA style <select data-x="smaStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></div>
     <div class="row">BB length <input type="number" data-x="bbLen" value="5" min="1" max="300" step="1"></div>
     <div class="row">BB std dev <input type="number" data-x="bbMult" value="2" min="0.1" max="10" step="0.1"></div>
 
@@ -752,7 +764,7 @@ const state = {
     ema: [ { period:9, color:'#f5a623', on:true, width:1.3, style:'solid' }, { period:20, color:'#3b82f6', on:true, width:1.3, style:'solid' }, { period:50, color:'#a78bfa', on:true, width:1.3, style:'solid' }, { period:200, color:'#dc2626', on:true, width:1.3, style:'solid' } ],
     ichimoku: false,
     ichiStyle: null, // classic Ichimoku: per-component look, null = defaults (see ICHI_LOOK)
-    alligator: false, stochOn: true, smaOn: true, bbOn: true,
+    alligator: false, stochOn: true, smaOn: true, bbOn: true, stratOn: true,
     zlema: false,
     zlkOn: false,
     zlk: [ { period:21, color:'#00bcd4', on:true, width:1.6, style:'solid' }, { period:55, color:'#e91e63', on:true, width:1.6, style:'solid' } ],
@@ -1809,7 +1821,7 @@ function buildAlliSection(){
 
 /* ===== Stochastic pane + SMA + Bollinger Bands (calculated on Renko bricks) ===== */
 const Extra = {
-  def: { stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12 },
+  def: { stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, pipSize:0.1, spread:0, fCloud:'off', fEma:'off', fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
   get(k){ const v = state.settings[k]; return (v === undefined || v === '' || Number.isNaN(v)) ? this.def[k] : v; },
   len(k){ return Math.max(1, Math.round(this.get(k))); },
   bind(){
@@ -1834,7 +1846,7 @@ const Extra = {
   },
   overlays(ctx, src, a, b, xToPx, yToPx){
     const ind = state.indicators;
-    if (ind.smaOn){ const n = this.len('smaLen'); this.line(ctx, a, b, xToPx, yToPx, i => this.avg(this.win(src, i, n)), '#a855f7'); }
+    if (ind.smaOn){ const n = this.len('smaLen'); this.line(ctx, a, b, xToPx, yToPx, i => this.avg(this.win(src, i, n)), this.get('smaColor'), this.get('smaWidth'), this.get('smaStyle')); }
     if (ind.bbOn){
       const n = this.len('bbLen'), m = this.get('bbMult');
       const band = k => i => { const w = this.win(src, i, n); if (!w) return null; const mu = this.avg(w);
@@ -1930,6 +1942,88 @@ const Extra = {
         ctx.fillStyle = '#fff'; ctx.fillText(v.toFixed(2), w-R.padRight+4, ch.py+3);
       }
     }
+  }
+};
+
+/* ===== Stochastic cross + brick flip strategy (finished Renko bricks only) ===== */
+const Strat = {
+  run(bricks, o){
+    const hi = b => Math.max(b.o,b.c), lo = b => Math.min(b.o,b.c), n = bricks.length;
+    const avg = (a,i,len) => { let s = 0; if (i < len-1) return null; for (let j=i-len+1;j<=i;j++){ if (a[j] == null) return null; s += a[j]; } return s/len; };
+    const raw = bricks.map((b,i) => { if (i < o.kLen-1) return null; let h=-Infinity, l=Infinity; for (let j=i-o.kLen+1;j<=i;j++){ h=Math.max(h,hi(bricks[j])); l=Math.min(l,lo(bricks[j])); } return h===l ? 50 : (b.c-l)/(h-l)*100; });
+    const K = raw.map((v,i) => avg(raw,i,o.kS)), D = K.map((v,i) => avg(K,i,o.dS)), close = bricks.map(b=>b.c), sma = close.map((v,i) => avg(close,i,o.sma));
+    const cross = (i,d) => i>0 && D[i-1]!=null && (K[i-1]-D[i-1])*d <= 0 && (K[i]-D[i])*d > 0;
+    const flip = (i,d) => i>0 && (bricks[i].c-bricks[i].o)*d > 0 && (bricks[i-1].c-bricks[i-1].o)*d < 0;
+    const signal = (i,d) => D[i]!=null && (K[i]-D[i])*d > 0 && (bricks[i].c-bricks[i].o)*d > 0 &&
+      ((cross(i,d) && (flip(i,d) || flip(i-1,d))) || (flip(i,d) && cross(i-1,d)));
+    const trail = (i,d) => { const w = bricks.slice(Math.max(0,i-o.stop+1), i+1); return d > 0 ? Math.min(...w.map(lo)) : Math.max(...w.map(hi)); };
+    // optional entry filters
+    const ema = len => { let v = null; return close.map(c => v = v == null ? c : v + (c-v)*2/(len+1)); };
+    const fast = o.fEma ? ema(o.fast) : null, slow = o.fEma ? ema(o.slow) : null;
+    const mid = (i,len) => { if (i < len-1) return null; let h=-Infinity, l=Infinity; for (let j=i-len+1;j<=i;j++){ h=Math.max(h,hi(bricks[j])); l=Math.min(l,lo(bricks[j])); } return (h+l)/2; };
+    const allowed = (i,d) => {
+      if (o.fEma && !(i >= o.slow-1 && (fast[i]-slow[i])*d > 0)) return false;
+      if (o.fCloud){
+        const j = i - o.cloud.shift; if (j < 0) return false;
+        const tk = mid(j,o.cloud.conv), kj = mid(j,o.cloud.base), sb = mid(j,o.cloud.spanB);
+        if (tk == null || kj == null || sb == null) return false;
+        const sa = (tk+kj)/2; return d > 0 ? close[i] > Math.max(sa,sb) : close[i] < Math.min(sa,sb);
+      }
+      return true;
+    };
+    const trades = []; let t = null;
+    const close_ = (i,price,why) => { t.exit = i; t.exitPrice = price; t.why = why; t.pts = (price - t.price)*t.d; t = null; };
+    for (let i=1;i<n;i++){
+      const sig = signal(i,1) ? 1 : signal(i,-1) ? -1 : 0;
+      if (t){
+        const d = t.d, stop = t.stops[t.stops.length-1][1];
+        if (d > 0 ? lo(bricks[i]) <= stop : hi(bricks[i]) >= stop) close_(i, stop, 'SL');
+        else if (sma[i-1]!=null && (close[i-1]-sma[i-1])*d >= 0 && (close[i]-sma[i])*d < 0) close_(i, close[i], 'SMA');
+        else if (sig === -d) close_(i, close[i], 'FLIP');
+        else { const s = trail(i,d); t.stops.push([i, d > 0 ? Math.max(stop,s) : Math.min(stop,s)]); }
+      }
+      if (!t && sig && allowed(i,sig)){ t = { d:sig, entry:i, price:close[i], stops:[[i, trail(i,sig)]] }; trades.push(t); }
+    }
+    return trades;
+  },
+  trades(bricks){
+    const o = { kLen:Extra.len('stK'), kS:Extra.len('stKs'), dS:Extra.len('stD'), sma:Extra.len('smaLen'), stop:Extra.len('slBricks'),
+      fCloud: Extra.get('fCloud') === 'on', fEma: Extra.get('fEma') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
+      cloud: { conv:ichiP('classic','ichiConv'), base:ichiP('classic','ichiBase'), spanB:ichiP('classic','ichiSpanB'), shift:Math.max(0, ichiP('classic','ichiDisplacement')-1) } };
+    const last = bricks[bricks.length-1], key = [state.symbol, state.tf, bricks.length, last && last.t, last && last.c, bricks[0] && bricks[0].t, JSON.stringify(o)].join('|');
+    if (this.key !== key){ this.key = key; this.cache = this.run(bricks, o); }
+    return this.cache;
+  },
+  draw(R, bricks, a, b, xToPx, yToPx){
+    const ctx = R.ctx, all = this.trades(bricks), col = state.settings.colors;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, R.padTop, R.w-R.padRight, R.h-R.padTop-R.padBottom); ctx.clip();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 10px sans-serif';
+    const boxes = [];
+    const tag = (i, price, d, text, color) => {
+      const x = xToPx(i), w = ctx.measureText(text).width + 8;
+      let y = yToPx(price) + d*16;
+      // move further from the brick until the label no longer touches another one
+      while (boxes.some(q => Math.abs(q.x-x) < (q.w+w)/2 + 2 && Math.abs(q.y-y) < 15)) y += d*15;
+      boxes.push({ x, y, w });
+      ctx.fillStyle = color; ctx.fillRect(x-w/2, y-7, w, 14); ctx.fillStyle = '#fff'; ctx.fillText(text, x, y);
+    };
+    for (const t of all){
+      const end = t.exit == null ? bricks.length-1 : t.exit;
+      if (end < a || t.entry > b) continue;
+      ctx.strokeStyle = '#e11d77'; ctx.lineWidth = 1.2; ctx.setLineDash([4,3]); ctx.beginPath();
+      t.stops.forEach(([i,p], j) => { const x = xToPx(i), y = yToPx(p); j ? (ctx.lineTo(x, yToPx(t.stops[j-1][1])), ctx.lineTo(x,y)) : ctx.moveTo(x,y); });
+      ctx.lineTo(xToPx(end), yToPx(t.stops[t.stops.length-1][1])); ctx.stroke(); ctx.setLineDash([]);
+      const e = bricks[t.entry];
+      tag(t.entry, t.d > 0 ? Math.min(e.o,e.c) : Math.max(e.o,e.c), t.d, t.d > 0 ? 'BUY' : 'SELL', t.d > 0 ? col.up : col.down);
+      if (t.exit != null && !(t.why === 'FLIP' && all.some(n => n.entry === t.exit))){ const x = bricks[t.exit]; tag(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, '✕ ' + t.why, '#64748b'); }
+    }
+    const done = all.filter(t => t.exit != null), pip = Extra.get('pipSize') || 0.1;
+    const spread = Math.max(0, Extra.get('spread') || 0), res = done.map(t => t.pts/pip - spread);
+    const net = res.reduce((x,y) => x + y, 0), win = res.filter(v => v > 0).length;
+    const text = done.length + ' trades, ' + win + ' profit, net ' + net.toFixed(0) + ' pips (spread ' + spread + ' pips)' + (Extra.get('fCloud') === 'on' ? ' + Cloud' : '') + (Extra.get('fEma') === 'on' ? ' + EMA' : '');
+    ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(19,23,34,.8)'; ctx.fillRect(6, R.h-R.padBottom-22, ctx.measureText(text).width+10, 17);
+    ctx.fillStyle = '#fff'; ctx.fillText(text, 11, R.h-R.padBottom-13);
+    ctx.restore();
   }
 };
 
@@ -2793,6 +2887,7 @@ const Render = {
     }
 
     Extra.draw(this, series, startIdx, endIdx, xToPx, yToPx);
+    if (state.indicators.stratOn) Strat.draw(this, series, startIdx, endIdx, xToPx, yToPx);
 
     // price scale (right side)
     const lastBrickClose = visible[visible.length-1].c;
@@ -4137,7 +4232,7 @@ function bindUI(){
     Render.draw();
   };
   document.addEventListener('click', ()=>{ indicatorDropdown.classList.add('hidden'); drawDropdown.classList.add('hidden'); });
-  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnICHI:'ichimoku', btnALLI:'alligator', btnSTOCH:'stochOn', btnSMA:'smaOn', btnBB:'bbOn', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
+  const toggleMap = { btnST:'supertrend', btnEMA:'emaOn', btnICHI:'ichimoku', btnALLI:'alligator', btnSTOCH:'stochOn', btnSMA:'smaOn', btnBB:'bbOn', btnSTRAT:'stratOn', btnZLK:'zlkOn', btnSessionBreaks:'sessionBreaks' };
   Object.entries(toggleMap).forEach(([btnId,key])=>{
     const btn = document.getElementById(btnId);
     if (!btn) return;
@@ -4647,7 +4742,7 @@ function syncUIFromState(){
   document.getElementById('btnICHI').classList.toggle('active', !!state.indicators.ichimoku);
   try{ buildIchiSection('classic'); buildAlliSection(); bindSourceToggles(); }catch(e){ console.error(e); }
   document.getElementById('btnALLI').classList.toggle('active', !!state.indicators.alligator);
-  ['STOCH:stochOn','SMA:smaOn','BB:bbOn'].forEach(p=>{ const [id,k]=p.split(':'); document.getElementById('btn'+id).classList.toggle('active', !!state.indicators[k]); });
+  ['STOCH:stochOn','SMA:smaOn','BB:bbOn','STRAT:stratOn'].forEach(p=>{ const [id,k]=p.split(':'); document.getElementById('btn'+id).classList.toggle('active', !!state.indicators[k]); });
   Extra.bind();
   document.getElementById('btnSessionBreaks').classList.toggle('active', !!state.indicators.sessionBreaks);
   const map = { rlMode:'rlMode', rlSize:'rlSize',
