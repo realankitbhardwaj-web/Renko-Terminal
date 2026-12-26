@@ -1973,18 +1973,21 @@ const Strat = {
       }
       return true;
     };
+    // bricks sharing one timestamp printed together, so only the last one's price was really available
+    const fill = close.slice();
+    for (let i=n-2;i>=0;i--) if (bricks[i].t === bricks[i+1].t) fill[i] = fill[i+1];
     const trades = []; let t = null;
     const close_ = (i,price,why) => { t.exit = i; t.exitPrice = price; t.why = why; t.pts = (price - t.price)*t.d; t = null; };
     for (let i=1;i<n;i++){
       const sig = signal(i,1) ? 1 : signal(i,-1) ? -1 : 0;
       if (t){
         const d = t.d, stop = t.stops[t.stops.length-1][1];
-        if (d > 0 ? lo(bricks[i]) <= stop : hi(bricks[i]) >= stop) close_(i, stop, 'SL');
-        else if (sma[i-1]!=null && (close[i-1]-sma[i-1])*d >= 0 && (close[i]-sma[i])*d < 0) close_(i, close[i], 'SMA');
-        else if (sig === -d) close_(i, close[i], 'FLIP');
+        if (d > 0 ? lo(bricks[i]) <= stop : hi(bricks[i]) >= stop) close_(i, d > 0 ? Math.min(stop, fill[i]) : Math.max(stop, fill[i]), 'SL');
+        else if (sma[i-1]!=null && (close[i-1]-sma[i-1])*d >= 0 && (close[i]-sma[i])*d < 0) close_(i, fill[i], 'SMA');
+        else if (sig === -d) close_(i, fill[i], 'FLIP');
         else { const s = trail(i,d); t.stops.push([i, d > 0 ? Math.max(stop,s) : Math.min(stop,s)]); }
       }
-      if (!t && sig && allowed(i,sig)){ t = { d:sig, entry:i, price:close[i], stops:[[i, trail(i,sig)]] }; trades.push(t); }
+      if (!t && sig && allowed(i,sig)){ t = { d:sig, entry:i, price:fill[i], stops:[[i, trail(i,sig)]] }; trades.push(t); }
     }
     return trades;
   },
