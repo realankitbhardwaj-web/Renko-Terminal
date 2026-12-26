@@ -369,6 +369,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
 #stochGrip{flex:0 0 0; position:relative; z-index:8; display:none;}
 #stochGrip::before{content:""; position:absolute; left:0; right:0; top:-11px; height:22px; cursor:ns-resize; touch-action:none;}
 #stochGrip::after{content:""; position:absolute; left:50%; top:-3px; width:44px; height:5px; margin-left:-22px; border-radius:3px; background:var(--muted); opacity:.55; pointer-events:none;}
+[data-gone], .row:has([data-x^="bb"]), .row:has(#stSigSize){display:none !important;}
 </style>
 </head>
 <body>
@@ -427,13 +428,13 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <button class="fsBtn" id="fsToggleTopbar" title="Exit fullscreen">⛶</button>
       </div>
       <div id="indicatorDropdown" class="dropdown-panel hidden">
-        <button class="chip-btn active" id="btnST">Supertrend</button>
+        <button style="display:none" class="chip-btn active" id="btnST">Supertrend</button>
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnICHI">Ichimoku</button>
-        <button class="chip-btn" id="btnALLI">Alligator</button>
+        <button style="display:none" class="chip-btn" id="btnALLI">Alligator</button>
         <button class="chip-btn" id="btnSTOCH">Stochastic</button>
         <button class="chip-btn" id="btnSMA">SMA</button>
-        <button class="chip-btn" id="btnBB">Bollinger Bands</button>
+        <button style="display:none" class="chip-btn" id="btnBB">Bollinger Bands</button>
         <button class="chip-btn" id="btnSTRAT">Stoch Strategy</button>
         <button class="chip-btn" id="btnZLK">ZLEMA (Kalman)</button>
         <button class="chip-btn" id="btnSessionBreaks">Sessions</button>
@@ -493,7 +494,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div id="boxSizeInfo" style="font-size:11px; color:var(--muted); padding:0 0 6px;"></div>
     </div>
 
-    <h4>Supertrend</h4>
+    <div data-gone><h4>Supertrend</h4>
     <div class="row">Calculation mode <select data-src="st"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
     <div class="row">Source
       <select id="stSource"><option value="close" selected>Close</option><option value="hl2">HL2</option></select>
@@ -507,8 +508,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Sell Symbol <select id="stSellSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option><option value="cross">✕ Cross</option><option value="none">None (hide)</option></select></div>
     <div class="row">Line Style
       <select id="stLineStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
-    </div>
-
+    </div></div>
 
     <h4>EMA (trend)</h4>
     <div class="row">Calculation mode <select data-src="ema"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
@@ -549,9 +549,10 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <h4>Ichimoku</h4>
     <div class="row">Calculation mode <select data-src="ichi"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
     <div id="ichiSection"></div>
-    <h4>Alligator</h4>
-    <div id="alliSection"></div>
+    <h4 data-gone>Alligator</h4>
+    <div id="alliSection" data-gone></div>
     <h4>Stoch Strategy</h4>
+    <div class="row">Signal symbol <select data-x="stratSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option></select></div>
     <div class="row">Ichimoku cloud filter <select data-x="fCloud"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">EMA trend filter <select data-x="fEma"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">Filter EMA fast <input type="number" data-x="fEmaFast" value="9" min="1" max="300" step="1"></div>
@@ -565,7 +566,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">%K length <input type="number" data-x="stK" value="14" min="1" max="300" step="1"></div>
     <div class="row">%K smoothing <input type="number" data-x="stKs" value="1" min="1" max="300" step="1"></div>
     <div class="row">%D smoothing <input type="number" data-x="stD" value="3" min="1" max="300" step="1"></div>
-    <h4>SMA &amp; Bollinger Bands</h4>
+    <h4>SMA</h4>
     <div class="row">Apply on <select data-x="xSrc"><option value="price">Price</option><option value="stoch">Stochastic %K</option></select></div>
     <div class="row">BB mid line <select data-x="bbMid"><option value="on">On</option><option value="off">Off</option></select></div>
     <div class="row">BB band colour <input type="color" data-x="bbColor" value="#9ca3af"></div>
@@ -807,6 +808,8 @@ const state = {
   },
   theme: 'dark' // 'light' | 'dark'
 };
+// Supertrend, Alligator, Bollinger Bands hata diye: saved layout/preset bhi inhe on nahi kar sakta
+['supertrend','alligator','bbOn'].forEach(k => Object.defineProperty(state.indicators, k, { get:()=>false, set(){}, enumerable:true }));
 
 /* ---------------------------------------------------------------------
    1. REST — historical data
@@ -1691,7 +1694,7 @@ function ichiP(kind, key){
   const d = ICHI_KIND[kind].params.find(p => p[0] === key), v = state.settings[key];
   return (typeof v === 'number' && isFinite(v) && v > 0) ? v : (d ? d[2] : 0);
 }
-function ichiCfg(k, kind){ kind = kind || 'classic'; const st = (state.indicators[ICHI_KIND[kind].styleKey] || {})[k] || {}; return Object.assign({}, ICHI_LOOK[kind][k], st); }
+function ichiCfg(k, kind){ kind = kind || 'classic'; if (['tenkan','kijun','chikou','tkFill'].includes(k)) return { on:false }; const st = (state.indicators[ICHI_KIND[kind].styleKey] || {})[k] || {}; return Object.assign({}, ICHI_LOOK[kind][k], st); }
 function hexRgba(hex, a){
   const h = String(hex || '#000').replace('#',''), f = h.length === 3 ? h.split('').map(c=>c+c).join('') : h.padEnd(6,'0');
   return 'rgba(' + parseInt(f.slice(0,2),16) + ',' + parseInt(f.slice(2,4),16) + ',' + parseInt(f.slice(4,6),16) + ',' + a + ')';
@@ -1721,7 +1724,7 @@ function alertItems(key){
   if (key === 'st') return [['buy','Flip BUY'],['sell','Flip SELL'],['px','Price × line']];
   if (key === 'ema') return state.indicators.ema.map((l,i) => ['px'+i,'Price × EMA line '+(i+1)]).concat([['x','EMA 1 × EMA 2']]);
   if (key === 'zlk') return state.indicators.zlk.map((l,i) => ['px'+i,'Price × ZLEMA '+(i+1)]);
-  return [['tk','Tenkan × Kijun'],['tenkan','Price × Tenkan'],['kijun','Price × Kijun'],['spanA','Price × Span A'],['spanB','Price × Span B'],['cloud','Cloud colour change'],['chikou','Chikou × price']];
+  return [['spanA','Price × Span A'],['spanB','Price × Span B'],['cloud','Cloud colour change']];
 }
 function buildSourceExtras(sel){
   const key = sel.dataset.src, row = sel.closest('.row'), tfs = ['1m','3m','5m','15m','30m','1h','2h','4h','6h','12h','1d'].filter(t => CFG.tfMs[t]).map(t => '<option value="'+t+'">'+t+'</option>').join('');
@@ -1739,7 +1742,7 @@ function buildIchiSection(kind){
   const K = ICHI_KIND[kind], box = document.getElementById(K.pre + 'Section'); if (!box) return;
   const S = state.settings, src = document.getElementById('emaBuySym'), symOpts = src ? src.innerHTML : '<option value="triangle">▲ Triangle</option>';
   const opt = (v, cur) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + v + '</option>';
-  const names = { tenkan:'Tenkan (conversion)', kijun:'Kijun (base)', spanA:'Span A', spanB:'Span B', chikou:'Chikou (lagging)' };
+  const names = { spanA:'Span A', spanB:'Span B' };
   let h = '';
   for (const p of K.params) h += '<div class="row">' + p[1] + ' <input type="number" data-p="' + p[0] + '" min="' + p[3] + '" max="' + p[4] + '" step="' + p[5] + '" value="' + ichiP(kind, p[0]) + '"></div>';
   for (const k of Object.keys(names)){
@@ -1753,14 +1756,8 @@ function buildIchiSection(kind){
     return '<div class="emaRow"><input type="checkbox" data-k="' + k + '" data-f="on"' + (c.on ? ' checked' : '') + '><span style="flex:1">' + label + '</span>' +
            '<input type="color" data-k="' + k + '" data-f="up" value="' + c.up + '"><input type="color" data-k="' + k + '" data-f="down" value="' + c.down + '">' +
            '<input type="number" data-k="' + k + '" data-f="opacity" step="1" min="2" max="80" value="' + c.opacity + '"></div>'; };
-  h += band('cloud', 'Cloud (up / down / opacity %)') + band('tkFill', 'Tenkan–Kijun fill (up / down / opacity %)');
-  h += '<div class="row">Show Tenkan × Kijun cross signals <input type="checkbox" data-s="on"' + (S[K.sig.on] !== false ? ' checked' : '') + '></div>' +
-       '<div class="row">Buy color <input type="color" data-s="buy" value="' + (S[K.sig.buy] || K.sig.dBuy) + '"></div>' +
-       '<div class="row">Sell color <input type="color" data-s="sell" value="' + (S[K.sig.sell] || K.sig.dSell) + '"></div>' +
-       '<div class="row">Buy symbol <select data-s="bs">' + symOpts + '</select></div>' +
-       '<div class="row">Sell symbol <select data-s="ss">' + symOpts + '</select></div>' +
-       '<div class="row">Cross signal size <input type="number" data-s="size" min="0.5" max="4" step="0.1" value="' + (S[K.sig.size] || 1.1) + '"></div>' +
-       '<div class="row"><button data-reset="1" style="width:100%">Reset ' + K.label + ' look</button></div>';
+  h += band('cloud', 'Cloud (up / down / opacity %)');
+  h += '<div class="row"><button data-reset="1" style="width:100%">Reset ' + K.label + ' look</button></div>';
   box.innerHTML = h;
   const bs = box.querySelector('[data-s="bs"]'), ss = box.querySelector('[data-s="ss"]');
   if (bs) bs.value = S[K.sig.bs] || 'triangle'; if (ss) ss.value = S[K.sig.ss] || 'triangle';
@@ -1823,7 +1820,7 @@ function buildAlliSection(){
 
 /* ===== Stochastic pane + SMA + Bollinger Bands (calculated on Renko bricks) ===== */
 const Extra = {
-  def: { stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spread:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off', fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
+  def: { stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spread:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
   get(k){ const v = state.settings[k]; return (v === undefined || v === '' || Number.isNaN(v)) ? this.def[k] : v; },
   len(k){ return Math.max(1, Math.round(this.get(k))); },
   bind(){
@@ -1973,9 +1970,8 @@ const Strat = {
       }
       return true;
     };
-    // bricks sharing one timestamp printed together, so only the last one's price was really available
-    const fill = close.slice();
-    for (let i=n-2;i>=0;i--) if (bricks[i].t === bricks[i+1].t) fill[i] = fill[i+1];
+    // price hamesha usi brick ka close (box ke hisaab se)
+    const fill = close;
     const trades = []; let t = null;
     const close_ = (i,price,why) => { t.exit = i; t.exitPrice = price; t.why = why; t.pts = (price - t.price)*t.d; t = null; };
     for (let i=1;i<n;i++){
@@ -2020,18 +2016,38 @@ const Strat = {
     ctx.save(); ctx.beginPath(); ctx.rect(0, R.padTop, R.w-R.padRight, R.h-R.padTop-R.padBottom); ctx.clip();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 10px sans-serif';
     const boxes = [];
-    const tag = (i, price, d, text, color) => {
-      const x = xToPx(i), w = ctx.measureText(text).width + 8;
-      let y = yToPx(price) + d*16;
-      // move further from the brick until the label no longer touches another one
-      while (boxes.some(q => Math.abs(q.x-x) < (q.w+w)/2 + 2 && Math.abs(q.y-y) < 15)) y += d*15;
+    // y position jo kisi aur signal/label se na takraye
+    const place = (x, price, d, w) => {
+      let y = yToPx(price) + d*14;
+      while (boxes.some(q => Math.abs(q.x-x) < (q.w+w)/2 + 2 && Math.abs(q.y-y) < 14)) y += d*14;
       boxes.push({ x, y, w });
-      // arrow tip on the exact brick, with a line from the label to it
-      const tip = yToPx(price) + d*2;
-      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.2; ctx.setLineDash([]);
-      ctx.beginPath(); ctx.moveTo(x, tip + d*6); ctx.lineTo(x, y - d*7); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x, tip); ctx.lineTo(x-4, tip + d*7); ctx.lineTo(x+4, tip + d*7); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = color; ctx.fillRect(x-w/2, y-7, w, 14); ctx.fillStyle = '#fff'; ctx.fillText(text, x, y);
+      return y;
+    };
+    // jis brick par signal/exit hai uska outline
+    const outline = (i, color, pad = 0) => {
+      const br = bricks[i], w = Math.max(4, Math.abs(xToPx(i+1) - xToPx(i)) * 0.96), top = yToPx(Math.max(br.o,br.c));
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(xToPx(i) - w/2 - pad, top - pad, w + pad*2, yToPx(Math.min(br.o,br.c)) - top + pad*2);
+    };
+    // entry signal: sirf triangle ya arrow (d=1 buy, niche; d=-1 sell, upar)
+    const mark = (i, price, d, color) => {
+      const x = xToPx(i), y = yToPx(price) + d*11, tip = y - d*7;   // hamesha apni brick se chipka
+      boxes.push({ x, y, w:12 });
+      ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, tip);
+      if (Extra.get('stratSym') === 'arrow'){
+        for (const [dx,dy] of [[6,7],[2,7],[2,14],[-2,14],[-2,7],[-6,7]]) ctx.lineTo(x+dx, tip+d*dy);
+      } else { ctx.lineTo(x+6, tip+d*11); ctx.lineTo(x-6, tip+d*11); }
+      ctx.closePath(); ctx.fill();
+    };
+    // exit: patla text, F / SL / SM + amount bina +/-, profit green, loss red
+    const exitLabel = (i, price, d, t) => {
+      const v = t.pts * Extra.get('lot') * Extra.get('contract') - Extra.get('spread');
+      const text = ({ FLIP:'F', SL:'SL', SMA:'SM' })[t.why] + ' $' + Math.abs(v).toFixed(2);
+      ctx.font = '300 11px sans-serif';
+      const x = xToPx(i), y = place(x, price, d, ctx.measureText(text).width);
+      ctx.fillStyle = v > 0.004 ? col.up : v < -0.004 ? col.down : '#8a90a6';
+      ctx.fillText(text, x, y);
+      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, yToPx(price)); ctx.lineTo(x, y - d*6); ctx.stroke();
+      ctx.font = 'bold 10px sans-serif';
     };
     for (const t of all){
       const end = t.exit == null ? bricks.length-1 : t.exit;
@@ -2040,12 +2056,9 @@ const Strat = {
       t.stops.forEach(([i,p], j) => { const x = xToPx(i), y = yToPx(p); j ? (ctx.lineTo(x, yToPx(t.stops[j-1][1])), ctx.lineTo(x,y)) : ctx.moveTo(x,y); });
       ctx.lineTo(xToPx(end), yToPx(t.stops[t.stops.length-1][1])); ctx.stroke(); ctx.setLineDash([]);
       const e = bricks[t.entry];
-      // outline the brick that gave the signal
-      const bw = Math.max(4, Math.abs(xToPx(t.entry+1) - xToPx(t.entry)) * 0.96), top = yToPx(Math.max(e.o,e.c));
-      ctx.strokeStyle = state.theme === 'dark' ? '#fff' : '#131722'; ctx.lineWidth = 2;
-      ctx.strokeRect(xToPx(t.entry) - bw/2, top, bw, yToPx(Math.min(e.o,e.c)) - top);
-      tag(t.entry, t.d > 0 ? Math.min(e.o,e.c) : Math.max(e.o,e.c), t.d, t.d > 0 ? 'BUY' : 'SELL', t.d > 0 ? col.up : col.down);
-      if (t.exit != null && !(t.why === 'FLIP' && all.some(n => n.entry === t.exit))){ const x = bricks[t.exit]; tag(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, '✕ ' + t.why + ' ' + this.usd(t.pts * Extra.get('lot') * Extra.get('contract') - Extra.get('spread')), '#64748b'); }
+      outline(t.entry, t.d > 0 ? col.up : col.down);
+      mark(t.entry, t.d > 0 ? Math.min(e.o,e.c) : Math.max(e.o,e.c), t.d, t.d > 0 ? col.up : col.down);
+      if (t.exit != null){ const x = bricks[t.exit]; outline(t.exit, '#9ca3af', all.some(n => n.entry === t.exit) ? 2 : 0); exitLabel(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, t); }
     }
     const rows = this.money(all);
     const lines = [
@@ -3754,23 +3767,6 @@ const Overlays = {
     line(I.close, -disp, 'chikou');
     line(I.kijun, 0, 'kijun');
     line(I.tenkan, 0, 'tenkan');
-    // Tenkan x Kijun cross signals: BUY when Tenkan crosses above Kijun (marker under the brick), SELL when below (above the brick)
-    const S = state.settings;
-    if (S[K.sig.on] !== false){
-      const all = state.classicRenkoBricks, T = I.tenkan, Kj = I.kijun, sz = 5 * (S[K.sig.size] || 1.1);
-      const sg = (i) => { for (let k=i, c=0; k>=0 && c<12; k--, c++){ if (T[k] == null || Kj[k] == null) return 0; const d = T[k] - Kj[k]; if (d > 0) return 1; if (d < 0) return -1; } return 0; };
-      let liveIdx = -1; // newest cross keeps bouncing until a newer one appears
-      for (let k=n-1; k>=1; k--){ const a = sg(k); if (!a) break; const b0 = sg(k-1); if (b0 && b0 !== a){ liveIdx = k; break; } }
-      for (let i=Math.max(1, startIdx); i<=Math.min(endIdx, n-1); i++){
-        const s1 = sg(i); if (!s1) continue;
-        const s0 = sg(i-1); if (!s0 || s0 === s1) continue;
-        const b = all[i]; if (!b) continue;
-        const bull = s1 > 0, x = xToPx(i);
-        const y = bull ? yToPx(Math.min(b.o, b.c)) + 14 + sz : yToPx(Math.max(b.o, b.c)) - 14 - sz;
-        Render.signalSym(ctx, bull ? (S[K.sig.bs] || 'triangle') : (S[K.sig.ss] || 'triangle'), x, y, sz, bull,
-          bull ? (S[K.sig.buy] || K.sig.dBuy) : (S[K.sig.sell] || K.sig.dSell), K.pre + '|' + (bull ? 'B' : 'S') + '|' + b.t + '|' + b.c, i, i === liveIdx);
-      }
-    }
     ctx.restore();
   },
 
@@ -5017,6 +5013,8 @@ const Alerts = {
     const ctxKey = state.symbol + '|' + state.tf;
     if (ctxKey !== this.ctxKey){ this.ctxKey = ctxKey; this.ready = false; this.seen.clear(); }
     const ind = state.indicators, found = [];
+    this.cfg.ichiCross = false;
+    for (const k of ['tk','tenkan','kijun','chikou']) if (this.cfg.comp) delete this.cfg.comp['ichi:'+k];
     this.compSignals(bricks, n, found);
     if (this.cfg.stFlip && ind.supertrend){
       const dir = Indicators.supertrendRenko.dir;
@@ -5088,7 +5086,7 @@ const Alerts = {
       <div class="aSub">Signals</div>
       <div class="row">Supertrend flip (Buy / Sell) <input type="checkbox" id="alStFlip"></div>
       <div class="row">EMA 1 / EMA 2 cross <input type="checkbox" id="alEmaCross"></div>
-      <div class="row">Ichimoku Tenkan / Kijun cross <input type="checkbox" id="alIchiCross"></div>
+      <div class="row" data-gone>Ichimoku Tenkan / Kijun cross <input type="checkbox" id="alIchiCross"></div>
       <div class="aSub">Price level</div>
       <div class="row"><input type="number" id="alPrice" placeholder="Price" step="any"> <span><button class="chip-btn" id="alUseLive">Live</button> <button class="chip-btn" id="alAdd">Add</button></span></div>
       <div id="alertList"></div>
