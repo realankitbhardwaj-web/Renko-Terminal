@@ -3144,12 +3144,14 @@ const Render = {
     // time label on the bottom axis
     const bar = series[idx];
     if (bar && !this.paneH){
-      const label = CFG.tfMs[state.tf] >= 86400000 ? fmtDateIST(bar.t) : fmtTimeIST(bar.t, false);
+      const label = fmtCrossIST(bar.t, CFG.tfMs[state.tf] >= 86400000);
       ctx.font='10px sans-serif';
       const tw = ctx.measureText(label).width + 12;
-      ctx.fillStyle = '#171c40'; ctx.fillRect(vx-tw/2, plotBottom, tw, 18);
+      // keep the whole label on screen near the edges
+      const lx = Math.min(Math.max(vx, tw/2 + 2), this.w - tw/2 - 2);
+      ctx.fillStyle = '#171c40'; ctx.fillRect(lx-tw/2, plotBottom, tw, 18);
       ctx.fillStyle = '#ffffff'; ctx.textAlign='center';
-      ctx.fillText(label, vx, plotBottom+13);
+      ctx.fillText(label, lx, plotBottom+13);
     }
     ctx.restore();
   },
@@ -4048,6 +4050,12 @@ function fmtDateIST(ts){
   const day = String(d.getUTCDate()).padStart(2,'0');
   const mon = String(d.getUTCMonth()+1).padStart(2,'0');
   return `${day}/${mon}/${d.getUTCFullYear()}`;
+}
+// crosshair label, TradingView style: Thu 24 Dec '26  11:39 PM
+function fmtCrossIST(ts, daily){
+  const d = new Date(ts + IST_OFFSET_MS);
+  const date = `${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]} ${d.getUTCDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}`;
+  return daily ? date : date + '   ' + fmtTimeIST(ts, false);
 }
 function setStatus(live, text){
   state.wsConnected = live;
