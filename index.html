@@ -400,6 +400,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     </div>
     <button class="chip-btn" id="btnAlerts" title="Alerts">🔔</button>
     <button class="chip-btn" id="btnTheme" title="Dark / Light">🌙</button>
+    <button class="chip-btn" id="btnFull" title="Full screen">⛶</button>
     <button class="chip-btn" id="btnInstall" style="display:none">⬇ Install</button>
     <!-- kept (hidden) because the script still talks to them -->
     <button class="chip-btn" id="btnFav" style="display:none">☆</button>
@@ -559,8 +560,8 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Filter EMA slow <input type="number" data-x="fEmaSlow" value="26" min="1" max="300" step="1"></div>
     <div class="row">Starting balance ($) <input type="number" data-x="capital" value="100" min="0" step="1"></div>
     <div class="row">Lot size <input type="number" data-x="lot" value="0.01" min="0" step="0.01"></div>
-    <div class="row">Spread per trade ($) <input type="number" data-x="spread" value="0" min="0" step="0.01"></div>
-    <div class="row">Contract size (gold 100) <input type="number" data-x="contract" value="100" min="0" step="1"></div>
+    <div class="row">Spread (Ask − Bid, $) <input type="number" data-x="spreadPx" value="0" min="0" step="0.01"></div>
+    
     <h4>Stochastic</h4>
     <div class="row">%K length <input type="number" data-x="stK" value="14" min="1" max="300" step="1"></div>
     <div class="row">%K smoothing <input type="number" data-x="stKs" value="1" min="1" max="300" step="1"></div>
@@ -1819,7 +1820,7 @@ function buildAlliSection(){
 
 /* ===== Stochastic pane + SMA + Bollinger Bands (calculated on Renko bricks) ===== */
 const Extra = {
-  def: { stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spread:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
+  def: { stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
   get(k){ const v = state.settings[k]; return (v === undefined || v === '' || Number.isNaN(v)) ? this.def[k] : v; },
   len(k){ return Math.max(1, Math.round(this.get(k))); },
   bind(){
@@ -1989,12 +1990,14 @@ const Strat = {
       fCloud: Extra.get('fCloud') === 'on', fEma: Extra.get('fEma') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
       cloud: { conv:ichiP('classic','ichiConv'), base:ichiP('classic','ichiBase'), spanB:ichiP('classic','ichiSpanB'), shift:Math.max(0, ichiP('classic','ichiDisplacement')-1) } };
     const last = bricks[bricks.length-1], key = [state.symbol, state.tf, bricks.length, last && last.t, last && last.c, bricks[0] && bricks[0].t, JSON.stringify(o)].join('|');
-    if (this.key !== key){ this.key = key; this.cache = this.run(bricks, o); this.real = this.run(bricks, { ...o, real:true }); }
+    if (this.key !== key){ this.key = key; this.cache = this.run(bricks, o); }
     return this.cache;
   },
+  // 1 lot: gold 100 oz, silver 5000 oz, crypto 1 coin (usual MT5 values)
+  contract(){ const s = String(state.symbol).toUpperCase(); return s.startsWith('XAU') ? 100 : s.startsWith('XAG') ? 5000 : 1; },
   usd(v){ return (v < -0.004 ? '-$' : '+$') + Math.abs(v).toFixed(2); },
   money(trades){
-    const size = Math.max(0, Extra.get('lot')) * Math.max(0, Extra.get('contract')), spread = Math.max(0, Extra.get('spread'));
+    const size = Math.max(0, Extra.get('lot')) * Math.max(0, Strat.contract()), spread = Math.max(0, (Extra.get('spreadPx') * Extra.get('lot') * Strat.contract()));
     const start = Math.max(0, Extra.get('capital'));
     const r = { start, spread, balance:start, win:0, loss:0, even:0, gain:0, lost:0, evenSum:0, blown:false };
     for (const t of trades){
@@ -2053,7 +2056,7 @@ const Strat = {
     };
     // exit: patla text, F / SL / SM + amount bina +/-, profit green, loss red
     const exitLabel = (i, price, d, t) => {
-      const v = t.pts * Extra.get('lot') * Extra.get('contract') - Extra.get('spread');
+      const v = t.pts * Extra.get('lot') * Strat.contract() - (Extra.get('spreadPx') * Extra.get('lot') * Strat.contract());
       const text = ({ FLIP:'F', SMA:'SM' })[t.why] + ' $' + Math.abs(v).toFixed(2);
       ctx.font = '300 11px sans-serif';
       const x = xToPx(i), gap = all.some(n => n.entry === i) ? 26 : 0;   // usi brick par signal ho to label uske aage
@@ -2078,18 +2081,33 @@ const Strat = {
       if (t.exit != null){ const x = bricks[t.exit]; outline(t.exit, '#9ca3af', all.some(n => n.entry === t.exit) ? 2 : 0); exitLabel(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, t); cross(t.exit, t === lastExit); }
     }
     const rows = this.money(all);
-    const lines = [
-      'Balance $' + rows.start.toFixed(2) + '  →  $' + rows.balance.toFixed(2) + '  (' + this.usd(rows.balance - rows.start) + ')',
-      'Profit ' + rows.win + ' trades ' + this.usd(rows.gain) + '  |  Loss ' + rows.loss + ' trades ' + this.usd(rows.lost),
-      'Breakeven ' + rows.even + ' trades ' + this.usd(rows.evenSum) + '  |  Spread $' + rows.spread.toFixed(2) + '/trade',
+    const dark = state.theme === 'dark', ink = dark ? '#e6e8f2' : '#131722', dim = '#8a90a6';
+    const net = rows.balance - rows.start, tone = v => v > 0.004 ? col.up : v < -0.004 ? col.down : dim;
+    const list = [
+      ['Balance', '$' + rows.balance.toFixed(2) + '  ' + this.usd(net), tone(net)],
+      ['Profit · ' + rows.win, this.usd(rows.gain), col.up],
+      ['Loss · ' + rows.loss, this.usd(rows.lost), col.down],
+      ['BE · ' + rows.even, this.usd(rows.evenSum), dim],
     ];
-    const q = this.money(this.real || []);
-    lines.push('Real fill (andaza): $' + q.balance.toFixed(2) + '  (Profit ' + q.win + ' | Loss ' + q.loss + ' | BE ' + q.even + ')');
-    if (rows.blown) lines.push('Balance khatam: baaki trades nahi gine');
-    if (Extra.get('fCloud') === 'on' || Extra.get('fEma') === 'on') lines.push('Filter:' + (Extra.get('fCloud') === 'on' ? ' Cloud' : '') + (Extra.get('fEma') === 'on' ? ' EMA' : ''));
-    const boxW = Math.max(...lines.map(l => ctx.measureText(l).width)) + 12, boxY = R.h - R.padBottom - 6 - lines.length*14;
-    ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(19,23,34,.85)'; ctx.fillRect(6, boxY-4, boxW, lines.length*14 + 8);
-    ctx.fillStyle = '#fff'; lines.forEach((l,i) => ctx.fillText(l, 12, boxY + 7 + i*14));
+    const filters = (Extra.get('fCloud') === 'on' ? ' · Cloud' : '') + (Extra.get('fEma') === 'on' ? ' · EMA' : '');
+    const foot = ['$' + rows.start + ' · lot ' + Extra.get('lot') + ' · spread $' + rows.spread.toFixed(2) + filters];
+    if (rows.blown) foot.push('Balance khatam');
+    ctx.font = '300 10px sans-serif';
+    const boxW = Math.ceil(Math.max(...list.map(r => ctx.measureText(r[0] + r[1]).width + 18), ...foot.map(f => ctx.measureText(f).width))) + 14;
+    const boxH = (list.length + foot.length)*13 + 9, pos = state.settings.resPos || { x:0, y:0 };
+    const x0 = Math.min(Math.max(2, 6 + pos.x), Math.max(2, R.w - boxW - 2));
+    const y0 = Math.min(Math.max(2, R.h - R.padBottom - 6 - boxH + pos.y), Math.max(2, R.h - boxH - 2));
+    this.box = { x:x0, y:y0, w:boxW, h:boxH };
+    ctx.fillStyle = dark ? 'rgba(19,23,34,.72)' : 'rgba(255,255,255,.72)';
+    ctx.strokeStyle = 'rgba(138,144,166,.55)'; ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, boxW, boxH, 7) : ctx.rect(x0, y0, boxW, boxH); ctx.fill(); ctx.stroke();
+    list.forEach((r,i) => {
+      const y = y0 + 11 + i*13;
+      ctx.textAlign = 'left'; ctx.fillStyle = ink; ctx.fillText(r[0], x0+7, y);
+      ctx.textAlign = 'right'; ctx.fillStyle = r[2]; ctx.fillText(r[1], x0+boxW-7, y);
+    });
+    ctx.textAlign = 'left'; ctx.fillStyle = dim;
+    foot.forEach((f,i) => ctx.fillText(f, x0+7, y0 + 13 + (list.length+i)*13));
     ctx.restore();
   }
 };
@@ -5344,12 +5362,82 @@ function setupEnhancements(){
   };
 }
 
+/* ===== drag the floating controls, and the full screen button ===== */
+function setupDrag(){
+  const drag = () => state.settings.drag || (state.settings.drag = {});
+  function movable(id, boundsId){
+    const el = document.getElementById(id); if (!el) return;
+    let start = null, moved = false;
+    const place = (x,y) => { el.style.transform = `translate(${x}px, ${y}px)`; };
+    // keep it on screen, whatever size the screen or the chart is now
+    const clamp = (x,y) => {
+      const r = el.getBoundingClientRect(); if (!r.width) return { x, y };
+      const b = boundsId ? document.getElementById(boundsId).getBoundingClientRect() : { left:0, top:0, right:innerWidth, bottom:innerHeight };
+      const cur = drag()[id] || { x:0, y:0 }, baseX = r.left - cur.x, baseY = r.top - cur.y;
+      return { x: Math.min(b.right - r.width - baseX, Math.max(b.left - baseX, x)), y: Math.min(b.bottom - r.height - baseY, Math.max(b.top - baseY, y)) };
+    };
+    const saved = drag()[id]; if (saved) place(saved.x, saved.y);
+    el.style.touchAction = 'none'; el.style.pointerEvents = 'auto';
+    el.addEventListener('touchstart', e => e.stopPropagation(), { passive:true });
+    el.addEventListener('mousedown', e => e.stopPropagation());
+    el.addEventListener('pointerdown', e => { const cur = drag()[id] || { x:0, y:0 }; start = { px:e.clientX, py:e.clientY, x:cur.x, y:cur.y }; moved = false; });
+    window.addEventListener('pointermove', e => {
+      if (!start) return;
+      const dx = e.clientX - start.px, dy = e.clientY - start.py;
+      if (!moved && Math.hypot(dx,dy) < 7) return;
+      moved = true;
+      const p = clamp(start.x + dx, start.y + dy); place(p.x, p.y); drag()[id] = p;
+    });
+    const end = () => { if (start && moved) saveLayout(); start = null; };
+    window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+    // a drag must not also press the button
+    el.addEventListener('click', e => { if (moved){ e.preventDefault(); e.stopImmediatePropagation(); moved = false; } }, true);
+  }
+  ['zoomBox','latBadge','btnLive'].forEach(id => movable(id));
+  movable('fpTable', 'chartWrap');
+
+  // the result box is drawn on the canvas, so catch touches inside it before the chart does
+  const wrap = document.getElementById('chartWrap');
+  let box = null;
+  const down = (x,y) => {
+    const b = Strat.box; if (!b || !state.indicators.stratOn) return false;
+    const r = Render.canvas.getBoundingClientRect(), cx = x - r.left, cy = y - r.top;
+    if (cx < b.x || cx > b.x+b.w || cy < b.y || cy > b.y+b.h) return false;
+    const cur = state.settings.resPos || { x:0, y:0 };
+    box = { px:x, py:y, bx:b.x, by:b.y, x:cur.x, y:cur.y, w:b.w, h:b.h }; return true;
+  };
+  const move = (x,y) => {
+    const dx = Math.min(Math.max(x - box.px, 2 - box.bx), Render.w - box.w - 2 - box.bx);
+    const dy = Math.min(Math.max(y - box.py, 2 - box.by), Render.h - box.h - 2 - box.by);
+    state.settings.resPos = { x: box.bx - 6 + dx, y: box.by + dy - (Render.h - Render.padBottom - 6 - box.h) }; Render.draw();
+  };
+  const up = () => { if (box){ box = null; saveLayout(); } };
+  const stop = e => { e.preventDefault(); e.stopPropagation(); };
+  wrap.addEventListener('touchstart', e => { if (e.target === Render.canvas && down(e.touches[0].clientX, e.touches[0].clientY)) stop(e); }, { capture:true, passive:false });
+  wrap.addEventListener('touchmove', e => { if (box){ stop(e); move(e.touches[0].clientX, e.touches[0].clientY); } }, { capture:true, passive:false });
+  wrap.addEventListener('touchend', e => { if (box){ stop(e); up(); } }, { capture:true, passive:false });
+  wrap.addEventListener('mousedown', e => { if (e.target === Render.canvas && down(e.clientX, e.clientY)) stop(e); }, true);
+  window.addEventListener('mousemove', e => { if (box) move(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', up);
+
+  const app = document.getElementById('app');
+  const setFull = on => { app.classList.toggle('fs-mode', on); Render.resize(); };
+  document.getElementById('btnFull').addEventListener('click', () => {
+    setFull(true);
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI:'hide' }).catch(()=>{});
+  });
+  document.getElementById('fsToggleTopbar').addEventListener('click', () => setFull(false));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && app.classList.contains('fs-mode')) setFull(false); });
+}
+
 window.addEventListener('DOMContentLoaded', async ()=>{
   primeSymbolsFromCache();
   loadLayout();
   Render.init();
   bindUI();
   syncUIFromState();
+  try{ setupDrag(); }catch(e){ console.error('drag', e); }
   try{ setupEnhancements(); }catch(e){ console.error('enhancements', e); }
   refreshSymbolsFromBinance(); // fills the picker with every perpetual (runs alongside the first chart load)
   await loadSymbolAndTf();
