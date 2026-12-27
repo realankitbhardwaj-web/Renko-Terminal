@@ -378,6 +378,30 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
   #bottomBar > *{pointer-events:auto;}
   #bottomBar #btnLive{margin-right:76px;}
 }
+
+/* no separate strip under the chart: the controls float on it, all as slim as the latency badge */
+#bottomBar{position:absolute; left:0; right:0; bottom:26px; min-height:0; padding:0 10px; z-index:20; pointer-events:none;}
+#bottomBar > *{pointer-events:auto;}
+#bottomBar #btnLive{margin-left:auto; margin-right:76px;}
+#bottomBar #latBadge, #bottomBar #zoomBox, #bottomBar #btnLive{box-sizing:border-box; height:20px; min-height:0; line-height:18px; border-radius:10px;}
+#bottomBar #latBadge{line-height:20px; padding-top:0; padding-bottom:0;}
+#bottomBar #zoomBox{overflow:hidden; align-items:stretch;}
+#bottomBar #zoomBox button{height:18px; min-height:0; width:30px; padding:0; font-size:14px; line-height:18px;}
+#bottomBar #btnLive{padding:0 10px; font-size:10px; gap:4px;}
+#bottomBar #btnLive svg{width:10px; height:10px;}
+
+#fpTable{padding:2px 4px; border-radius:9px; font-size:8px; line-height:1.15;}
+#fpTable table{width:126px;}
+#fpTable th{font-size:7px; padding:0 2px 1px;}
+#fpTable td{padding:0 2px;}
+#fpTable th:first-child, #fpTable td.l{width:42px;}
+/* + and − sit in the middle of their buttons */
+#bottomBar #zoomBox button{display:flex; align-items:center; justify-content:center; line-height:1; margin:0;}
+
+/* + and − centred (an older 26px !important height was pushing them down) */
+#bottomBar #zoomBox button{height:18px !important; width:30px !important; font-size:15px !important; padding:0 !important; display:flex; align-items:center; justify-content:center; line-height:1;}
+/* latency badge: same white pill as +/− and Live */
+#bottomBar #latBadge{background:var(--floatBg); border:1px solid var(--border); box-shadow:0 4px 14px rgba(0,0,0,.18); line-height:18px;}
 </style>
 </head>
 <body>
@@ -2082,36 +2106,51 @@ const Strat = {
       const end = t.exit == null ? bricks.length-1 : t.exit;
       if (end < a || t.entry > b) continue;
       const e = bricks[t.entry];
-      if (t.exit != null){ const x = bricks[t.exit]; outline(t.exit, '#9ca3af', all.some(n => n.entry === t.exit) ? 2 : 0); exitLabel(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, t); cross(t.exit, t === lastExit); }
+      if (t.exit != null){ const x = bricks[t.exit]; exitLabel(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, t); cross(t.exit, t === lastExit); }
     }
     const rows = this.money(all);
-    const dark = state.theme === 'dark', ink = dark ? '#e6e8f2' : '#131722', dim = '#8a90a6';
-    const net = rows.balance - rows.start, tone = v => v > 0.004 ? col.up : v < -0.004 ? col.down : dim;
-    const list = [
-      ['Balance', '$' + rows.balance.toFixed(2) + '  ' + this.usd(net), tone(net)],
-      ['Profit · ' + rows.win, this.usd(rows.gain), col.up],
-      ['Loss · ' + rows.loss, this.usd(rows.lost), col.down],
-      ['BE · ' + rows.even, this.usd(rows.evenSum), dim],
-    ];
+    const dark = state.theme === 'dark', ink = dark ? '#ffffff' : '#0b0e17';
+    const net = rows.balance - rows.start, tone = v => v > 0.004 ? col.up : v < -0.004 ? col.down : ink;
     const filters = (Extra.get('fCloud') === 'on' ? ' · Cloud' : '') + (Extra.get('fEma') === 'on' ? ' · EMA' : '');
-    const foot = ['$' + rows.start + ' · lot ' + Extra.get('lot') + ' · spread $' + rows.spread.toFixed(2) + filters];
-    if (rows.blown) foot.push('Balance khatam');
-    ctx.font = '300 10px sans-serif';
-    const boxW = Math.ceil(Math.max(...list.map(r => ctx.measureText(r[0] + r[1]).width + 18), ...foot.map(f => ctx.measureText(f).width))) + 14;
-    const boxH = (list.length + foot.length)*13 + 9, pos = state.settings.resPos || { x:0, y:0 };
+    const head = 'Lot ' + Extra.get('lot') + ' · Spread $' + rows.spread.toFixed(2) + filters;
+    const total = rows.win + rows.loss + rows.even, rate = total ? Math.round(rows.win/total*100) : 0;
+    const F = (w, px) => ctx.font = w + ' ' + px + 'px system-ui, -apple-system, Roboto, sans-serif';
+    const width = (t, w, px) => { F(w, px); return ctx.measureText(t).width; };
+    const money = '$' + rows.balance.toFixed(2), chip = this.usd(net);
+    const cells = [['Profit', rows.win, this.usd(rows.gain), col.up], ['Loss', rows.loss, this.usd(rows.lost), col.down], ['BE', rows.even, this.usd(rows.evenSum), dark ? '#f5b942' : '#d08700']];
+    const cellW = Math.ceil(Math.max(50, ...cells.map(c => Math.max(width(c[2], 700, 10), width(c[0] + ' ' + c[1], 400, 9)) + 12)));
+    const boxW = Math.ceil(Math.max(cellW*3 + 24, width(money, 800, 17) + width(chip, 700, 10) + 36, width(head, 500, 9) + 18));
+    const boxH = rows.blown ? 108 : 95, pos = state.settings.resPos || { x:0, y:0 };
     const x0 = Math.min(Math.max(2, 6 + pos.x), Math.max(2, R.w - boxW - 2));
     const y0 = Math.min(Math.max(2, R.h - R.padBottom - 6 - boxH + pos.y), Math.max(2, R.h - boxH - 2));
     this.box = { x:x0, y:y0, w:boxW, h:boxH };
-    ctx.fillStyle = dark ? 'rgba(19,23,34,.72)' : 'rgba(255,255,255,.72)';
-    ctx.strokeStyle = 'rgba(138,144,166,.55)'; ctx.lineWidth = 0.7;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, boxW, boxH, 7) : ctx.rect(x0, y0, boxW, boxH); ctx.fill(); ctx.stroke();
-    list.forEach((r,i) => {
-      const y = y0 + 11 + i*13;
-      ctx.textAlign = 'left'; ctx.fillStyle = ink; ctx.fillText(r[0], x0+7, y);
-      ctx.textAlign = 'right'; ctx.fillStyle = r[2]; ctx.fillText(r[1], x0+boxW-7, y);
+    const panel = (x,y,w,h,r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); ctx.fill(); };
+    // card with a soft shadow and an accent strip that is green in profit, red in loss
+    ctx.shadowColor = 'rgba(20,25,60,.22)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = dark ? '#151a2e' : '#ffffff'; panel(x0, y0, boxW, boxH, 12);
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.fillStyle = tone(net); panel(x0 + 12, y0, boxW - 24, 3, 2);
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    F(500, 9); ctx.fillStyle = ink; ctx.fillText(head, x0+9, y0+14);
+    F(800, 17); ctx.fillStyle = ink; ctx.fillText(money, x0+9, y0+32);
+    const cw = width(chip, 700, 10) + 12;
+    ctx.fillStyle = tone(net); panel(x0+boxW-9-cw, y0+24, cw, 16, 8);
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(chip, x0+boxW-9-cw/2, y0+32);
+    // three tiles
+    const tileW = (boxW - 24)/3;
+    cells.forEach((c,i) => {
+      const x = x0 + 9 + i*(tileW + 3);
+      ctx.fillStyle = dark ? 'rgba(255,255,255,.06)' : '#f2f4fb'; panel(x, y0+46, tileW, 32, 7);
+      ctx.textAlign = 'center';
+      F(400, 9); ctx.fillStyle = ink; ctx.fillText(c[0] + ' ' + c[1], x+tileW/2, y0+56);
+      F(700, 10); ctx.fillStyle = c[3]; ctx.fillText(c[2], x+tileW/2, y0+69);
     });
-    ctx.textAlign = 'left'; ctx.fillStyle = dim;
-    foot.forEach((f,i) => ctx.fillText(f, x0+7, y0 + 13 + (list.length+i)*13));
+    // win-rate bar
+    const barW = boxW - 18 - 52;
+    ctx.fillStyle = dark ? 'rgba(255,255,255,.14)' : '#e3e7f3'; panel(x0+9, y0+84, barW, 4, 2);
+    if (rate){ ctx.fillStyle = col.up; panel(x0+9, y0+84, barW*rate/100, 4, 2); }
+    F(600, 9); ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.fillText('Win ' + rate + '%', x0+boxW-9, y0+86);
+    if (rows.blown){ ctx.textAlign = 'left'; ctx.fillStyle = col.down; ctx.fillText('Balance khatam', x0+9, y0+99); }
     ctx.restore();
   }
 };
@@ -4611,7 +4650,7 @@ async function refresh24hTicker(){
     state.dayOpenPrice = (+data.openPrice) ? symAdj()(+data.openPrice) : null;
   } catch(e){ /* keep whatever reference we already had */ }
 }
-function fpFmtVol(v){ return v<=0 ? '0' : v>=1000 ? (v/1000).toFixed(1)+'k' : v>=100 ? String(Math.round(v)) : v>=10 ? v.toFixed(1) : v>=1 ? v.toFixed(2) : v.toFixed(3); }
+function fpFmtVol(v){ return v<=0 ? '0' : v>=1000 ? (v/1000).toFixed(1)+'k' : v>=100 ? String(Math.round(v)) : v>=10 ? v.toFixed(1) : v.toFixed(2); }
 // Footprint table: live (forming) brick on top, then the last 3 finished bricks — newest first.
 let _fpHtml = '', _fpLeft = 0, _fpSym = '';
 function updateFpTable(){
@@ -4629,7 +4668,7 @@ function updateFpTable(){
   { const p = ClassicRenko.pend; const [sl, by] = tot(p); html += row('● Live', 'live', sl, by, true); }
   for (let i = 0; i < 3 && bricks.length-1-i >= 0; i++){
     const b = bricks[bricks.length-1-i];
-    const tm = new Date(b.t).toLocaleTimeString('en-GB', { hour12:false, timeZone:'Asia/Kolkata' });
+    const tm = new Date(b.t).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'Asia/Kolkata' });
     const [sl, by] = tot(b.fp);
     html += row((b.dir>=0 ? '▲ ' : '▼ ') + tm, '', sl, by, !!b.fp);
   }
@@ -5397,7 +5436,7 @@ function setupDrag(){
     const clamp = (x,y) => {
       const r = el.getBoundingClientRect(); if (!r.width) return { x, y };
       const b = boundsId ? document.getElementById(boundsId).getBoundingClientRect() : { left:0, top:0, right:innerWidth, bottom:innerHeight };
-      const cur = drag()[slot()] || { x:0, y:0 }, baseX = r.left - cur.x, baseY = r.top - cur.y;
+      const m = new DOMMatrix(getComputedStyle(el).transform), cur = { x:m.m41, y:m.m42 }, baseX = r.left - cur.x, baseY = r.top - cur.y;
       return { x: Math.min(b.right - r.width - baseX, Math.max(b.left - baseX, x)), y: Math.min(b.bottom - r.height - baseY, Math.max(b.top - baseY, y)) };
     };
     const slot = () => innerWidth > innerHeight ? id + '_land' : id;
@@ -5408,6 +5447,10 @@ function setupDrag(){
       place(Math.min(b.right - r.right, Math.max(b.left - r.left, p.x)), Math.min(b.bottom - r.bottom, Math.max(b.top - r.top, p.y)));
     };
     restore();
+    // a button that was hidden (Live) gets its position checked again when it appears
+    let shown = el.getClientRects().length > 0;
+    new MutationObserver(() => { const now = el.getClientRects().length > 0; if (now !== shown){ shown = now; if (now) restore(); } })
+      .observe(el, { attributes:true, attributeFilter:['style','class'] });
     window.addEventListener('resize', () => setTimeout(restore, 250));
     window.addEventListener('orientationchange', () => setTimeout(() => { restore(); Render.resize(); }, 350));
     el.style.touchAction = 'none'; el.style.pointerEvents = 'auto';
