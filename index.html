@@ -592,7 +592,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Filter EMA slow <input type="number" data-x="fEmaSlow" value="26" min="1" max="300" step="1"></div>
     <div class="row">Starting balance ($) <input type="number" data-x="capital" value="100" min="0" step="1"></div>
     <div class="row">Lot size <input type="number" data-x="lot" value="0.01" min="0" step="0.01"></div>
-    <div class="row">Spread (Ask − Bid, $) <input type="number" data-x="spreadPx" value="0" min="0" step="0.01"></div>
+    <div class="row">Spread ($, 0.01 lot par) <input type="number" data-x="spreadPx" value="0" min="0" step="0.01"></div>
     
     <h4>Stochastic</h4>
     <div class="row">%K length <input type="number" data-x="stK" value="14" min="1" max="300" step="1"></div>
@@ -1854,8 +1854,8 @@ const Extra = {
   def: { stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
   get(k){
     if (k === 'spreadPx'){
-      const s = String(state.symbol).toUpperCase(), own = (state.settings.spreadBy || {})[s];
-      return own >= 0 ? own : s.startsWith('BTC') ? 17 : s.startsWith('XAU') ? 0.21 : 0;
+      const s = String(state.symbol).toUpperCase(), own = (state.settings.feeBy || {})[s];
+      return own >= 0 ? own : s.startsWith('BTC') ? 0.17 : s.startsWith('XAU') ? 0.21 : 0;
     }
     const v = state.settings[k]; return (v === undefined || v === '' || Number.isNaN(v)) ? this.def[k] : v; },
   len(k){ return Math.max(1, Math.round(this.get(k))); },
@@ -1863,7 +1863,7 @@ const Extra = {
     document.querySelectorAll('[data-x]').forEach(el => {
       el.value = this.get(el.dataset.x);
       el.onchange = () => { const val = el.type === 'number' ? parseFloat(el.value) : el.value;
-        if (el.dataset.x === 'spreadPx') (state.settings.spreadBy || (state.settings.spreadBy = {}))[String(state.symbol).toUpperCase()] = val;
+        if (el.dataset.x === 'spreadPx') (state.settings.feeBy || (state.settings.feeBy = {}))[String(state.symbol).toUpperCase()] = val;
         else state.settings[el.dataset.x] = val; saveLayout(); Render.draw(); };
     });
   },
@@ -2032,7 +2032,7 @@ const Strat = {
   contract(){ const s = String(state.symbol).toUpperCase(); return s.startsWith('XAU') ? 100 : s.startsWith('XAG') ? 5000 : 1; },
   usd(v){ return (v < -0.004 ? '-$' : '+$') + Math.abs(v).toFixed(2); },
   money(trades){
-    const size = Math.max(0, Extra.get('lot')) * Math.max(0, Strat.contract()), spread = Math.max(0, (Extra.get('spreadPx') * Extra.get('lot') * Strat.contract()));
+    const size = Math.max(0, Extra.get('lot')) * Math.max(0, Strat.contract()), spread = Math.max(0, (Extra.get('spreadPx') * Extra.get('lot') / 0.01));
     const start = Math.max(0, Extra.get('capital'));
     const r = { start, spread, balance:start, win:0, loss:0, even:0, gain:0, lost:0, evenSum:0, blown:false };
     for (const t of trades){
@@ -2091,7 +2091,7 @@ const Strat = {
     };
     // exit: patla text, F / SL / SM + amount bina +/-, profit green, loss red
     const exitLabel = (i, price, d, t) => {
-      const v = t.pts * Extra.get('lot') * Strat.contract() - (Extra.get('spreadPx') * Extra.get('lot') * Strat.contract());
+      const v = t.pts * Extra.get('lot') * Strat.contract() - (Extra.get('spreadPx') * Extra.get('lot') / 0.01);
       const text = ({ FLIP:'F', SMA:'S' })[t.why] + ' $' + Math.abs(v).toFixed(2);
       ctx.font = '300 11px sans-serif';
       const x = xToPx(i), gap = all.some(n => n.entry === i) ? 26 : 0;   // usi brick par signal ho to label uske aage
