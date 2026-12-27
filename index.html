@@ -370,6 +370,14 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
 #stochGrip::before{content:""; position:absolute; left:0; right:0; top:-11px; height:22px; cursor:ns-resize; touch-action:none;}
 #stochGrip::after{content:""; position:absolute; left:50%; top:-3px; width:44px; height:5px; margin-left:-22px; border-radius:3px; background:var(--muted); opacity:.55; pointer-events:none;}
 [data-gone], .row:has([data-x^="bb"]), .row:has(#stSigSize){display:none !important;}
+
+/* use the really visible height (mobile browser bars), and in landscape let the chart go to the very bottom */
+@supports (height:100dvh){ #app{height:100dvh;} }
+@media (orientation:landscape) and (max-height:500px){
+  #bottomBar{position:absolute; left:0; right:0; bottom:22px; min-height:0; z-index:20; pointer-events:none;}
+  #bottomBar > *{pointer-events:auto;}
+  #bottomBar #btnLive{margin-right:76px;}
+}
 </style>
 </head>
 <body>
@@ -5389,20 +5397,29 @@ function setupDrag(){
     const clamp = (x,y) => {
       const r = el.getBoundingClientRect(); if (!r.width) return { x, y };
       const b = boundsId ? document.getElementById(boundsId).getBoundingClientRect() : { left:0, top:0, right:innerWidth, bottom:innerHeight };
-      const cur = drag()[id] || { x:0, y:0 }, baseX = r.left - cur.x, baseY = r.top - cur.y;
+      const cur = drag()[slot()] || { x:0, y:0 }, baseX = r.left - cur.x, baseY = r.top - cur.y;
       return { x: Math.min(b.right - r.width - baseX, Math.max(b.left - baseX, x)), y: Math.min(b.bottom - r.height - baseY, Math.max(b.top - baseY, y)) };
     };
-    const saved = drag()[id]; if (saved) place(saved.x, saved.y);
+    const slot = () => innerWidth > innerHeight ? id + '_land' : id;
+    const restore = () => {
+      place(0, 0);
+      const p = drag()[slot()], r = el.getBoundingClientRect(); if (!p || !r.width) return;
+      const b = boundsId ? document.getElementById(boundsId).getBoundingClientRect() : { left:0, top:0, right:innerWidth, bottom:innerHeight };
+      place(Math.min(b.right - r.right, Math.max(b.left - r.left, p.x)), Math.min(b.bottom - r.bottom, Math.max(b.top - r.top, p.y)));
+    };
+    restore();
+    window.addEventListener('resize', () => setTimeout(restore, 250));
+    window.addEventListener('orientationchange', () => setTimeout(() => { restore(); Render.resize(); }, 350));
     el.style.touchAction = 'none'; el.style.pointerEvents = 'auto';
     el.addEventListener('touchstart', e => e.stopPropagation(), { passive:true });
     el.addEventListener('mousedown', e => e.stopPropagation());
-    el.addEventListener('pointerdown', e => { const cur = drag()[id] || { x:0, y:0 }; start = { px:e.clientX, py:e.clientY, x:cur.x, y:cur.y }; moved = false; });
+    el.addEventListener('pointerdown', e => { const m = new DOMMatrix(getComputedStyle(el).transform), cur = { x:m.m41, y:m.m42 }; start = { px:e.clientX, py:e.clientY, x:cur.x, y:cur.y }; moved = false; });
     window.addEventListener('pointermove', e => {
       if (!start) return;
       const dx = e.clientX - start.px, dy = e.clientY - start.py;
       if (!moved && Math.hypot(dx,dy) < 7) return;
       moved = true;
-      const p = clamp(start.x + dx, start.y + dy); place(p.x, p.y); drag()[id] = p;
+      const p = clamp(start.x + dx, start.y + dy); place(p.x, p.y); drag()[slot()] = p;
     });
     const end = () => { if (start && moved) saveLayout(); start = null; };
     window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
