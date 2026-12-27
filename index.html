@@ -2112,45 +2112,36 @@ const Strat = {
     const dark = state.theme === 'dark', ink = dark ? '#ffffff' : '#0b0e17';
     const net = rows.balance - rows.start, tone = v => v > 0.004 ? col.up : v < -0.004 ? col.down : ink;
     const filters = (Extra.get('fCloud') === 'on' ? ' · Cloud' : '') + (Extra.get('fEma') === 'on' ? ' · EMA' : '');
-    const head = 'Lot ' + Extra.get('lot') + ' · Spread $' + rows.spread.toFixed(2) + filters;
     const total = rows.win + rows.loss + rows.even, rate = total ? Math.round(rows.win/total*100) : 0;
-    const F = (w, px) => ctx.font = w + ' ' + px + 'px system-ui, -apple-system, Roboto, sans-serif';
-    const width = (t, w, px) => { F(w, px); return ctx.measureText(t).width; };
-    const money = '$' + rows.balance.toFixed(2), chip = this.usd(net);
-    const cells = [['Profit', rows.win, this.usd(rows.gain), col.up], ['Loss', rows.loss, this.usd(rows.lost), col.down], ['BE', rows.even, this.usd(rows.evenSum), dark ? '#f5b942' : '#d08700']];
-    const cellW = Math.ceil(Math.max(50, ...cells.map(c => Math.max(width(c[2], 700, 10), width(c[0] + ' ' + c[1], 400, 9)) + 12)));
-    const boxW = Math.ceil(Math.max(cellW*3 + 24, width(money, 800, 17) + width(chip, 700, 10) + 36, width(head, 500, 9) + 18));
-    const boxH = rows.blown ? 108 : 95, pos = state.settings.resPos || { x:0, y:0 };
+    const head = 'Lot ' + Extra.get('lot') + ' · Sp $' + rows.spread.toFixed(2) + filters;
+    const list = [
+      ['Capital', '$' + rows.start.toFixed(2), ink],
+      ['Balance', '$' + rows.balance.toFixed(2), tone(net)],
+      ['Profit ' + rows.win, this.usd(rows.gain), col.up],
+      ['Loss ' + rows.loss, this.usd(rows.lost), col.down],
+      ['BE ' + rows.even, this.usd(rows.evenSum), ink],
+      ['Net · Win ' + rate + '%', this.usd(net), tone(net)],
+    ];
+    if (rows.blown) list.push(['Balance khatam', '', col.down]);
+    const F = w => ctx.font = w + ' 8px system-ui, -apple-system, Roboto, sans-serif';
+    F(700);
+    const boxW = Math.ceil(Math.max(108, ctx.measureText(head).width + 12, ...list.map(r => ctx.measureText(r[0] + r[1]).width + 22)));
+    const boxH = (list.length + 1)*10 + 7, pos = state.settings.resPos || { x:0, y:0 };
     const x0 = Math.min(Math.max(2, 6 + pos.x), Math.max(2, R.w - boxW - 2));
     const y0 = Math.min(Math.max(2, R.h - R.padBottom - 6 - boxH + pos.y), Math.max(2, R.h - boxH - 2));
     this.box = { x:x0, y:y0, w:boxW, h:boxH };
-    const panel = (x,y,w,h,r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); ctx.fill(); };
-    // card with a soft shadow and an accent strip that is green in profit, red in loss
-    ctx.shadowColor = 'rgba(20,25,60,.22)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
-    ctx.fillStyle = dark ? '#151a2e' : '#ffffff'; panel(x0, y0, boxW, boxH, 12);
+    ctx.shadowColor = 'rgba(20,25,60,.18)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = dark ? '#151a2e' : '#ffffff';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, boxW, boxH, 8) : ctx.rect(x0, y0, boxW, boxH); ctx.fill();
     ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-    ctx.fillStyle = tone(net); panel(x0 + 12, y0, boxW - 24, 3, 2);
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    F(500, 9); ctx.fillStyle = ink; ctx.fillText(head, x0+9, y0+14);
-    F(800, 17); ctx.fillStyle = ink; ctx.fillText(money, x0+9, y0+32);
-    const cw = width(chip, 700, 10) + 12;
-    ctx.fillStyle = tone(net); panel(x0+boxW-9-cw, y0+24, cw, 16, 8);
-    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(chip, x0+boxW-9-cw/2, y0+32);
-    // three tiles
-    const tileW = (boxW - 24)/3;
-    cells.forEach((c,i) => {
-      const x = x0 + 9 + i*(tileW + 3);
-      ctx.fillStyle = dark ? 'rgba(255,255,255,.06)' : '#f2f4fb'; panel(x, y0+46, tileW, 32, 7);
-      ctx.textAlign = 'center';
-      F(400, 9); ctx.fillStyle = ink; ctx.fillText(c[0] + ' ' + c[1], x+tileW/2, y0+56);
-      F(700, 10); ctx.fillStyle = c[3]; ctx.fillText(c[2], x+tileW/2, y0+69);
+    F(700); ctx.fillStyle = ink; ctx.fillText(head, x0+6, y0+9);
+    ctx.fillStyle = dark ? 'rgba(255,255,255,.14)' : '#e3e7f3'; ctx.fillRect(x0+5, y0+15, boxW-10, 1);
+    list.forEach((r,i) => {
+      const y = y0 + 21 + i*10;
+      F(500); ctx.textAlign = 'left'; ctx.fillStyle = ink; ctx.fillText(r[0], x0+6, y);
+      F(700); ctx.textAlign = 'right'; ctx.fillStyle = r[2]; ctx.fillText(r[1], x0+boxW-6, y);
     });
-    // win-rate bar
-    const barW = boxW - 18 - 52;
-    ctx.fillStyle = dark ? 'rgba(255,255,255,.14)' : '#e3e7f3'; panel(x0+9, y0+84, barW, 4, 2);
-    if (rate){ ctx.fillStyle = col.up; panel(x0+9, y0+84, barW*rate/100, 4, 2); }
-    F(600, 9); ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.fillText('Win ' + rate + '%', x0+boxW-9, y0+86);
-    if (rows.blown){ ctx.textAlign = 'left'; ctx.fillStyle = col.down; ctx.fillText('Balance khatam', x0+9, y0+99); }
     ctx.restore();
   }
 };
