@@ -433,7 +433,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnICHI">Ichimoku</button>
         <button style="display:none" class="chip-btn" id="btnALLI">Alligator</button>
-        <button class="chip-btn" id="btnSTOCH">Stochastic</button>
+        <button class="chip-btn" id="btnSTOCH" style="display:none">Stochastic</button>
         <button class="chip-btn" id="btnSMA">SMA</button>
         <button style="display:none" class="chip-btn" id="btnBB">Bollinger Bands</button>
         <button class="chip-btn" id="btnSTRAT">Stoch Strategy</button>
@@ -567,8 +567,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">%K smoothing <input type="number" data-x="stKs" value="1" min="1" max="300" step="1"></div>
     <div class="row">%D smoothing <input type="number" data-x="stD" value="3" min="1" max="300" step="1"></div>
     <h4>SMA</h4>
-    <div class="row">Apply on <select data-x="xSrc"><option value="price">Price</option><option value="stoch">Stochastic %K</option></select></div>
-    <div class="row">BB mid line <select data-x="bbMid"><option value="on">On</option><option value="off">Off</option></select></div>
+        <div class="row">BB mid line <select data-x="bbMid"><option value="on">On</option><option value="off">Off</option></select></div>
     <div class="row">BB band colour <input type="color" data-x="bbColor" value="#9ca3af"></div>
     <div class="row">BB band thickness <input type="number" data-x="bbWidth" value="1.3" min="0.5" max="8" step="0.1"></div>
     <div class="row">BB band style <select data-x="bbStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></div>
@@ -1721,7 +1720,7 @@ function bindSourceToggles(){
   });
 }
 function alertItems(key){
-  if (key === 'st') return [['buy','Flip BUY'],['sell','Flip SELL'],['px','Price × line']];
+  if (key === 'st') return [];
   if (key === 'ema') return state.indicators.ema.map((l,i) => ['px'+i,'Price × EMA line '+(i+1)]).concat([['x','EMA 1 × EMA 2']]);
   if (key === 'zlk') return state.indicators.zlk.map((l,i) => ['px'+i,'Price × ZLEMA '+(i+1)]);
   return [['spanA','Price × Span A'],['spanB','Price × Span B'],['cloud','Cloud colour change']];
@@ -1864,10 +1863,7 @@ const Extra = {
       if (this.get('bbMid') === 'on') this.line(ctx, a, b, xToPx, yToPx, band(0), this.get('bbMidColor'), this.get('bbMidWidth'), this.get('bbMidStyle'));
     }
   },
-  visible(){
-    const ind = state.indicators;
-    return !!(ind.stochOn || (this.get('xSrc') === 'stoch' && (ind.smaOn || ind.bbOn)));
-  },
+  visible(){ return false; }, // Stochastic pane removed
   // returns true when the pane was just shown/hidden and the chart has already been redrawn
   layout(R){
     const show = this.visible(), pane = document.getElementById('stochPane');
@@ -2057,7 +2053,7 @@ const Strat = {
     // exit: patla text, F / SL / SM + amount bina +/-, profit green, loss red
     const exitLabel = (i, price, d, t) => {
       const v = t.pts * Extra.get('lot') * Strat.contract() - (Extra.get('spreadPx') * Extra.get('lot') * Strat.contract());
-      const text = ({ FLIP:'F', SMA:'SM' })[t.why] + ' $' + Math.abs(v).toFixed(2);
+      const text = ({ FLIP:'F', SMA:'S' })[t.why] + ' $' + Math.abs(v).toFixed(2);
       ctx.font = '300 11px sans-serif';
       const x = xToPx(i), gap = all.some(n => n.entry === i) ? 26 : 0;   // usi brick par signal ho to label uske aage
       const y = place(x, yPrice(price, d*gap), d, ctx.measureText(text).width + 8);
@@ -4938,7 +4934,7 @@ function closePalette(){ document.getElementById('colPal').classList.remove('ope
    ========================================================================= */
 const Alerts = {
   KEY: 'rt_alerts_v1',
-  cfg: { stFlip:false, emaCross:false, ichiCross:false, sound:true, vibrate:true, notify:false, awake:false },
+  cfg: { strat:true, smaFlip:false, stFlip:false, emaCross:false, ichiCross:false, sound:true, vibrate:true, notify:false, awake:false },
   prices: [],           // { id, sym, price }
   seen: new Set(), ready: false, ctxKey: '', prev: null, prevSym: '', ac: null, wake: null, toastTimer: null,
   load(){ try{ const o = JSON.parse(localStorage.getItem(this.KEY)||'{}'); if (o.cfg) Object.assign(this.cfg, o.cfg); if (Array.isArray(o.prices)) this.prices = o.prices; }catch(e){} },
@@ -5045,14 +5041,28 @@ const Alerts = {
     }
   },
   checkSignals(){
-    if (!this.cfg.stFlip && !this.cfg.emaCross && !this.cfg.ichiCross && !Object.values(this.cfg.comp||{}).some(Boolean)) return;
+    if (!this.cfg.strat && !this.cfg.smaFlip && !this.cfg.stFlip && !this.cfg.emaCross && !this.cfg.ichiCross && !Object.values(this.cfg.comp||{}).some(Boolean)) return;
     const bricks = state.classicRenkoBricks, n = bricks.length; if (n < 4) return;
     const ctxKey = state.symbol + '|' + state.tf;
     if (ctxKey !== this.ctxKey){ this.ctxKey = ctxKey; this.ready = false; this.seen.clear(); }
     const ind = state.indicators, found = [];
     this.cfg.ichiCross = false;
+    this.cfg.stFlip = false;
+    this.cfg.smaFlip = false; // the SMA flip is reported by the strategy's own exit alert
+    for (const k of ['buy','sell','px']) if (this.cfg.comp) delete this.cfg.comp['st:'+k];
     for (const k of ['tk','tenkan','kijun','chikou']) if (this.cfg.comp) delete this.cfg.comp['ichi:'+k];
     this.compSignals(bricks, n, found);
+    if (this.cfg.strat){
+      for (const t of Strat.trades(bricks)){
+        if (t.exit != null && t.exit >= n-3 && t.why !== 'FLIP' && !(t.why === 'SMA' && this.cfg.smaFlip)){
+          const x = bricks[t.exit];
+          found.push({ key:`sx|${x.t}|${x.c}|${t.d}`, title:`Exit ${t.d > 0 ? 'BUY' : 'SELL'} · ${t.why === 'SMA' ? 'SMA flip' : 'Stop loss'}`, body:`${displaySymbol(state.symbol)} @ ${this.fmtP(t.exitPrice)}` });
+        }
+        if (t.entry < n-3) continue;
+        const b = bricks[t.entry];
+        found.push({ key:`ss|${b.t}|${b.c}|${t.d}`, title:`Stoch Strategy ${t.d > 0 ? 'BUY' : 'SELL'}`, body:`${displaySymbol(state.symbol)} @ ${this.fmtP(t.price)}` });
+      }
+    }
     if (this.cfg.stFlip && ind.supertrend){
       const dir = Indicators.supertrendRenko.dir;
       for (let i=Math.max(1,n-3); i<n; i++){
@@ -5107,7 +5117,7 @@ const Alerts = {
   },
   refreshBell(){
     const b = document.getElementById('btnAlerts'); if (!b) return;
-    b.classList.toggle('active', Object.values(this.cfg.comp||{}).some(Boolean) || this.cfg.stFlip || this.cfg.emaCross || this.cfg.ichiCross || this.prices.length > 0);
+    b.classList.toggle('active', Object.values(this.cfg.comp||{}).some(Boolean) || this.cfg.strat || this.cfg.smaFlip || this.cfg.stFlip || this.cfg.emaCross || this.cfg.ichiCross || this.prices.length > 0);
   },
   renderList(){
     const box = document.getElementById('alertList'); if (!box) return;
@@ -5121,7 +5131,9 @@ const Alerts = {
       <button class="xBtn" id="alertClose">✕</button>
       <h3>🔔 Alerts</h3>
       <div class="aSub">Signals</div>
-      <div class="row">Supertrend flip (Buy / Sell) <input type="checkbox" id="alStFlip"></div>
+      <div class="row">Stoch Strategy (Buy / Sell) <input type="checkbox" id="alStrat"></div>
+      <div class="row" style="display:none">Supertrend flip <input type="checkbox" id="alStFlip"></div>
+      <div class="row" style="display:none">SMA flip <input type="checkbox" id="alSma"></div>
       <div class="row">EMA 1 / EMA 2 cross <input type="checkbox" id="alEmaCross"></div>
       <div class="row" data-gone>Ichimoku Tenkan / Kijun cross <input type="checkbox" id="alIchiCross"></div>
       <div class="aSub">Price level</div>
@@ -5136,6 +5148,10 @@ const Alerts = {
       <div class="aNote">Alerts run inside this page: keep it open (use “Keep screen on”). If the phone sleeps or the browser closes, the live feed stops and no alert can fire. Phone notifications need notification permission; on Android they work best when the app is installed (PWA).</div>`;
     document.body.appendChild(el);
     const $ = id => document.getElementById(id);
+    $('alSma').checked = this.cfg.smaFlip;
+    $('alSma').onchange = e=>{ this.cfg.smaFlip = e.target.checked; this.ready = false; this.seen.clear(); this.unlockAudio(); this.save(); this.refreshBell(); };
+    $('alStrat').checked = this.cfg.strat;
+    $('alStrat').onchange = e=>{ this.cfg.strat = e.target.checked; this.ready = false; this.seen.clear(); this.unlockAudio(); this.save(); this.refreshBell(); };
     $('alStFlip').checked = this.cfg.stFlip; $('alEmaCross').checked = this.cfg.emaCross; $('alIchiCross').checked = this.cfg.ichiCross; $('alSound').checked = this.cfg.sound;
     $('alVibrate').checked = this.cfg.vibrate; $('alNotify').checked = this.cfg.notify && ('Notification' in window) && Notification.permission === 'granted'; $('alAwake').checked = this.cfg.awake;
     $('alertClose').onclick = ()=>{ el.style.display = 'none'; };
@@ -5437,6 +5453,16 @@ window.addEventListener('DOMContentLoaded', async ()=>{
   Render.init();
   bindUI();
   syncUIFromState();
+  // one time: Stochastic pane off (the strategy does not need it) and Supertrend alerts off
+  if (!state.settings.mig1){
+    state.settings.mig1 = true;
+    state.indicators.stochOn = false;
+    Alerts.cfg.stFlip = false;
+    for (const id of ['st:buy','st:sell','st:px']){ if (Alerts.cfg.comp) delete Alerts.cfg.comp[id]; const el = document.querySelector('[data-al="' + id + '"]'); if (el) el.checked = false; }
+    document.getElementById('btnSTOCH').classList.remove('active');
+    Alerts.save(); saveLayout(); Alerts.refreshBell();
+  }
+  Alerts.cfg.smaFlip = false; Alerts.save(); Alerts.refreshBell();
   try{ setupDrag(); }catch(e){ console.error('drag', e); }
   try{ setupEnhancements(); }catch(e){ console.error('enhancements', e); }
   refreshSymbolsFromBinance(); // fills the picker with every perpetual (runs alongside the first chart load)
