@@ -264,7 +264,7 @@ html.dark #fsInfo #fsPrice.dn{text-shadow:0 0 18px rgba(214,36,110,.6);}
 #brickProg .u{color:var(--up);} #brickProg .d{color:var(--down);}
 #fsStatus{font-size:10px; font-weight:700; padding:1px 6px; border-radius:8px; background:rgba(245,166,35,.18); color:#f5a623; display:none;}
 #fsStatus.off{background:rgba(214,36,110,.18); color:#ff6b9d;}
-#alertToast{position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:200; max-width:92vw; display:none; padding:10px 14px; border-radius:14px; background:linear-gradient(135deg,#7461ee,#34a8d3); color:#fff; font-size:13px; font-weight:700; box-shadow:0 8px 28px rgba(0,0,0,.45);}
+#alertToast{position:fixed; bottom:calc(64px + env(safe-area-inset-bottom, 0px)); left:50%; transform:translateX(-50%); z-index:200; max-width:92vw; display:none; padding:10px 14px; border-radius:14px; background:linear-gradient(135deg,#7461ee,#34a8d3); color:#fff; font-size:13px; font-weight:700; box-shadow:0 8px 28px rgba(0,0,0,.45);}
 #alertPanel{position:fixed; left:8px; right:8px; top:60px; max-width:420px; margin:0 auto; z-index:150; display:none; padding:12px; border-radius:16px; background:var(--panel); color:var(--text); border:1px solid var(--border); box-shadow:0 14px 40px rgba(0,0,0,.45); max-height:80vh; overflow-y:auto;}
 html.dark #alertPanel{background:linear-gradient(180deg,#10153a,#0a0d26);}
 #alertPanel h3{margin:0 0 6px; font-size:15px;} #alertPanel .xBtn{position:absolute; right:10px; top:8px; background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer;}
@@ -469,6 +469,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <button class="chip-btn" id="btnSMA">SMA</button>
         <button style="display:none" class="chip-btn" id="btnBB">Bollinger Bands</button>
         <button class="chip-btn" id="btnSTRAT">Stoch Strategy</button>
+        <button class="chip-btn" id="btnNEWS">News No-Trade</button>
         <button class="chip-btn" id="btnZLK">ZLEMA (Kalman)</button>
         <button class="chip-btn" id="btnSessionBreaks">Sessions</button>
       </div>
@@ -589,7 +590,6 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <div class="row">News no-trading zone <select data-x="newsOn"><option value="on">On</option><option value="off">Off</option></select></div>
     <div class="row">News se pehle (min) <input type="number" data-x="newsBefore" value="15" min="0" step="1"></div>
     <div class="row">News ke baad (min) <input type="number" data-x="newsAfter" value="30" min="0" step="1"></div>
-    <div class="row">Manual news time (IST) <input type="text" data-x="newsTimes" placeholder="19:00, 00:30"></div>
     <div class="row">EMA cross par pehli entry <select data-x="fCross"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">Cross EMA fast <input type="number" data-x="fEmaFast" value="9" min="1" max="300" step="1"></div>
     <div class="row">Cross EMA slow <input type="number" data-x="fEmaSlow" value="26" min="1" max="300" step="1"></div>
@@ -1854,7 +1854,7 @@ function buildAlliSection(){
 
 /* ===== Stochastic pane + SMA + Bollinger Bands (calculated on Renko bricks) ===== */
 const Extra = {
-  def: { stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, newsOn:'on', newsBefore:15, newsAfter:30, newsTimes:'', capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
+  def: { stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, newsOn:'on', newsBefore:15, newsAfter:30, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
   get(k){
     if (k === 'spreadPx'){
       const s = String(state.symbol).toUpperCase(), own = (state.settings.feeBy || {})[s];
@@ -1983,7 +1983,7 @@ const Extra = {
 };
 
 /* ===== Stochastic cross + brick flip strategy (finished Renko bricks only) ===== */
-/* ===== News no-trading zone: high impact USD events + times typed by hand (IST) ===== */
+/* ===== News no-trading zone: high impact USD events ===== */
 const News = {
   url: 'https://nfs.faireconomy.media/ff_calendar_thisweek.json', key: 'news_cache_v1',
   events: [], state: 'loading', tried: 0, openedAt: Date.now(),
@@ -1997,7 +1997,7 @@ const News = {
     try{ c = JSON.parse(localStorage.getItem(this.key)); }catch(e){}
     if (c){ this.events = c.events; this.state = 'ok'; if (Date.now() - c.at < 4*3600e3) return; }
     this.tried = Date.now();
-    for (const url of ['news.json', this.url]){
+    for (const url of ['news.json', 'https://raw.githubusercontent.com/realankitbhardwaj-web/Renko-Terminal/main/news.json', this.url]){
       try{
         const r = await fetch(url, { cache:'no-store' }); if (!r.ok) throw new Error(r.status);
         this.events = this.parse(await r.json()); this.state = 'ok';
@@ -2007,26 +2007,31 @@ const News = {
     }
     if (!c) this.state = 'fail';
   },
-  // typed times like "19:00, 00:30" repeat every day
-  manual(){
-    const out = [], today = Math.floor((Date.now() + IST_OFFSET_MS)/86400e3);
-    for (const m of String(state.settings.newsTimes || '').matchAll(/(\d{1,2}):(\d{2})/g)){
-      if (+m[1] > 23 || +m[2] > 59) continue;
-      for (let d=-7; d<=1; d++) out.push({ t: (today+d)*86400e3 + (+m[1]*60 + +m[2])*60e3 - IST_OFFSET_MS, title:'Manual news' });
-    }
-    return out;
-  },
   zones(){
     if (!this.on()) return [];
     const b = this.mins('newsBefore', 15)*60e3, a = this.mins('newsAfter', 30)*60e3;
     const listed = this.fixed.filter(f => !this.events.some(e => Math.abs(e.t - f.t) < 60e3));
-    return this.events.concat(listed, this.manual()).map(e => ({ from: e.t - b, to: e.t + a, t: e.t, title: e.title })).sort((x,y) => x.from - y.from);
+    return this.events.concat(listed).map(e => ({ from: e.t - b, to: e.t + a, t: e.t, title: e.title })).sort((x,y) => x.from - y.from);
+  },
+  sent(k){
+    let a = []; try{ a = JSON.parse(localStorage.getItem('news_sent_v1')) || []; }catch(e){}
+    if (a.includes(k)) return true;
+    try{ localStorage.setItem('news_sent_v1', JSON.stringify([...a, k].slice(-40))); }catch(e){}
+    return false;
+  },
+  notify(){
+    const now = Date.now(), zs = this.zones(), live = zs.some(z => now >= z.from && now <= z.to);
+    for (const z of zs){
+      const hm = t => new Date(t).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit', hour12:true, timeZone:'Asia/Kolkata' });
+      if (now >= z.from && now <= z.to && !this.sent('start' + z.t)) Alerts.fire('⛔ No Trading: ' + z.title, 'News ' + hm(z.t) + ' · trading ' + hm(z.to) + ' tak band');
+      else if (!live && now > z.to && now - z.to < 5*60e3 && !this.sent('end' + z.t)) Alerts.fire('✅ Trading chalu', z.title + ' ka No Trading time khatam');
+    }
   },
   banner(){
     let el = document.getElementById('newsBanner');
     if (!el){
       el = document.createElement('div'); el.id = 'newsBanner';
-      el.style.cssText = 'position:absolute; top:4px; left:50%; transform:translateX(-50%); z-index:9; max-width:94%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:10px; padding:2px 9px; border-radius:9px; color:#fff; pointer-events:none;';
+      el.style.cssText = 'position:absolute; bottom:54px; left:50%; transform:translateX(-50%); z-index:9; max-width:94%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:10px; padding:2px 9px; border-radius:9px; color:#fff; pointer-events:none;';
       document.getElementById('chartWrap').appendChild(el);
     }
     if (!this.on()){ el.style.display = 'none'; return; }
@@ -2035,11 +2040,11 @@ const News = {
     let text = '', bg = '#475569';
     if (live){ text = '⛔ NO TRADING · ' + live.title + ' · ' + at(live.to) + ' tak'; bg = '#dc2626'; }
     else if (next && (next.from - now < 60*60e3 || now - this.openedAt < 12000)) text = 'Agli news: ' + next.title + ' · ' + at(next.t);
-    else if (this.state === 'fail' && now - (this.failAt || (this.failAt = now)) < 8000){ text = 'News list nahi aayi · Settings me time daalein'; bg = '#d97706'; }
+    else if (this.state === 'fail' && now - (this.failAt || (this.failAt = now)) < 8000){ text = 'News list load nahi hui'; bg = '#d97706'; }
         el.textContent = text; el.style.display = text ? 'block' : 'none'; el.style.background = bg;
   },
   start(){
-    const tick = async () => { if (Date.now() - this.tried > 30*60e3) await this.load(); this.banner(); Render.draw(); };
+    const tick = async () => { if (Date.now() - this.tried > 30*60e3) await this.load(); this.banner(); this.notify(); Render.draw(); };
     tick(); setInterval(tick, 15000);
   }
 };
@@ -5615,6 +5620,11 @@ window.addEventListener('DOMContentLoaded', async ()=>{
   Extra.bind();
   // show the current symbol's spread whenever something is tapped (settings may be opened after a symbol change)
   document.addEventListener('click', () => { const el = document.querySelector('[data-x="spreadPx"]'); if (el && el !== document.activeElement) el.value = Extra.get('spreadPx'); });
+  const nb = document.getElementById('btnNEWS');
+  const paintNews = () => { nb.classList.toggle('active', News.on()); const el = document.querySelector('[data-x="newsOn"]'); if (el) el.value = News.on() ? 'on' : 'off'; };
+  nb.addEventListener('click', e => { e.stopPropagation(); state.settings.newsOn = News.on() ? 'off' : 'on'; saveLayout(); paintNews(); News.banner(); Render.draw(); });
+  document.querySelector('[data-x="newsOn"]').addEventListener('change', () => setTimeout(() => { paintNews(); News.banner(); }, 0));
+  paintNews();
   try{ News.start(); }catch(e){ console.error('news', e); }
   try{ setupDrag(); }catch(e){ console.error('drag', e); }
   try{ setupEnhancements(); }catch(e){ console.error('enhancements', e); }
