@@ -1986,7 +1986,9 @@ const Extra = {
 /* ===== News no-trading zone: high impact USD events + times typed by hand (IST) ===== */
 const News = {
   url: 'https://nfs.faireconomy.media/ff_calendar_thisweek.json', key: 'news_cache_v1',
-  events: [], state: 'loading', tried: 0,
+  events: [], state: 'loading', tried: 0, openedAt: Date.now(),
+  // this week's known releases, used even when the live list is blocked
+  fixed: [['2026-12-30T14:00:00-05:00','FOMC Minutes'], ['2026-12-31T08:30:00-05:00','US Jobless Claims']].map(([d,title]) => ({ t: Date.parse(d), title })),
   on(){ return state.settings.newsOn !== 'off'; },
   mins(k, d){ const v = state.settings[k]; return v >= 0 ? v : d; },
   parse(list){ return list.filter(e => e.country === 'USD' && e.impact === 'High').map(e => ({ t: Date.parse(e.date), title: e.title })).filter(e => e.t); },
@@ -2017,7 +2019,8 @@ const News = {
   zones(){
     if (!this.on()) return [];
     const b = this.mins('newsBefore', 15)*60e3, a = this.mins('newsAfter', 30)*60e3;
-    return this.events.concat(this.manual()).map(e => ({ from: e.t - b, to: e.t + a, t: e.t, title: e.title })).sort((x,y) => x.from - y.from);
+    const listed = this.fixed.filter(f => !this.events.some(e => Math.abs(e.t - f.t) < 60e3));
+    return this.events.concat(listed, this.manual()).map(e => ({ from: e.t - b, to: e.t + a, t: e.t, title: e.title })).sort((x,y) => x.from - y.from);
   },
   banner(){
     let el = document.getElementById('newsBanner');
@@ -2031,7 +2034,7 @@ const News = {
     const at = t => new Date(t).toLocaleString('en-GB', { weekday:'short', hour:'2-digit', minute:'2-digit', hour12:true, timeZone:'Asia/Kolkata' });
     let text = '', bg = '#475569';
     if (live){ text = '⛔ NO TRADING · ' + live.title + ' · ' + at(live.to) + ' tak'; bg = '#dc2626'; }
-    else if (next && next.from - now < 60*60e3) text = 'Agli news: ' + next.title + ' · ' + at(next.t);
+    else if (next && (next.from - now < 60*60e3 || now - this.openedAt < 12000)) text = 'Agli news: ' + next.title + ' · ' + at(next.t);
     else if (this.state === 'fail' && now - (this.failAt || (this.failAt = now)) < 8000){ text = 'News list nahi aayi · Settings me time daalein'; bg = '#d97706'; }
         el.textContent = text; el.style.display = text ? 'block' : 'none'; el.style.background = bg;
   },
