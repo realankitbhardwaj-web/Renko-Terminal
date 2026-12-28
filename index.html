@@ -586,6 +586,10 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div id="alliSection" data-gone></div>
     <h4>Stoch Strategy</h4>
     <div class="row">Signal symbol <select data-x="stratSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option></select></div>
+        <div class="row">News no-trading zone <select data-x="newsOn"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">News se pehle (min) <input type="number" data-x="newsBefore" value="15" min="0" step="1"></div>
+    <div class="row">News ke baad (min) <input type="number" data-x="newsAfter" value="30" min="0" step="1"></div>
+    <div class="row">Manual news time (IST) <input type="text" data-x="newsTimes" placeholder="19:00, 00:30"></div>
     <div class="row">EMA cross par pehli entry <select data-x="fCross"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">Cross EMA fast <input type="number" data-x="fEmaFast" value="9" min="1" max="300" step="1"></div>
     <div class="row">Cross EMA slow <input type="number" data-x="fEmaSlow" value="26" min="1" max="300" step="1"></div>
@@ -1850,7 +1854,7 @@ function buildAlliSection(){
 
 /* ===== Stochastic pane + SMA + Bollinger Bands (calculated on Renko bricks) ===== */
 const Extra = {
-  def: { stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
+  def: { stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, newsOn:'on', newsBefore:15, newsAfter:30, newsTimes:'', capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
   get(k){
     if (k === 'spreadPx'){
       const s = String(state.symbol).toUpperCase(), own = (state.settings.feeBy || {})[s];
@@ -1979,6 +1983,64 @@ const Extra = {
 };
 
 /* ===== Stochastic cross + brick flip strategy (finished Renko bricks only) ===== */
+/* ===== News no-trading zone: high impact USD events + times typed by hand (IST) ===== */
+const News = {
+  url: 'https://nfs.faireconomy.media/ff_calendar_thisweek.json', key: 'news_cache_v1',
+  events: [], state: 'loading', tried: 0,
+  on(){ return state.settings.newsOn !== 'off'; },
+  mins(k, d){ const v = state.settings[k]; return v >= 0 ? v : d; },
+  parse(list){ return list.filter(e => e.country === 'USD' && e.impact === 'High').map(e => ({ t: Date.parse(e.date), title: e.title })).filter(e => e.t); },
+  async load(){
+    let c = null;
+    try{ c = JSON.parse(localStorage.getItem(this.key)); }catch(e){}
+    if (c){ this.events = c.events; this.state = 'ok'; if (Date.now() - c.at < 4*3600e3) return; }
+    this.tried = Date.now();
+    for (const url of ['news.json', this.url]){
+      try{
+        const r = await fetch(url, { cache:'no-store' }); if (!r.ok) throw new Error(r.status);
+        this.events = this.parse(await r.json()); this.state = 'ok';
+        try{ localStorage.setItem(this.key, JSON.stringify({ at: Date.now(), events: this.events })); }catch(e){}
+        return;
+      }catch(e){}
+    }
+    if (!c) this.state = 'fail';
+  },
+  // typed times like "19:00, 00:30" repeat every day
+  manual(){
+    const out = [], today = Math.floor((Date.now() + IST_OFFSET_MS)/86400e3);
+    for (const m of String(state.settings.newsTimes || '').matchAll(/(\d{1,2}):(\d{2})/g)){
+      if (+m[1] > 23 || +m[2] > 59) continue;
+      for (let d=-7; d<=1; d++) out.push({ t: (today+d)*86400e3 + (+m[1]*60 + +m[2])*60e3 - IST_OFFSET_MS, title:'Manual news' });
+    }
+    return out;
+  },
+  zones(){
+    if (!this.on()) return [];
+    const b = this.mins('newsBefore', 15)*60e3, a = this.mins('newsAfter', 30)*60e3;
+    return this.events.concat(this.manual()).map(e => ({ from: e.t - b, to: e.t + a, t: e.t, title: e.title })).sort((x,y) => x.from - y.from);
+  },
+  banner(){
+    let el = document.getElementById('newsBanner');
+    if (!el){
+      el = document.createElement('div'); el.id = 'newsBanner';
+      el.style.cssText = 'position:absolute; top:4px; left:50%; transform:translateX(-50%); z-index:9; max-width:94%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:10px; padding:2px 9px; border-radius:9px; color:#fff; pointer-events:none;';
+      document.getElementById('chartWrap').appendChild(el);
+    }
+    if (!this.on()){ el.style.display = 'none'; return; }
+    const now = Date.now(), zs = this.zones(), live = zs.find(z => now >= z.from && now <= z.to), next = zs.find(z => z.from > now);
+    const at = t => new Date(t).toLocaleString('en-GB', { weekday:'short', hour:'2-digit', minute:'2-digit', hour12:true, timeZone:'Asia/Kolkata' });
+    let text = '', bg = '#475569';
+    if (live){ text = '⛔ NO TRADING · ' + live.title + ' · ' + at(live.to) + ' tak'; bg = '#dc2626'; }
+    else if (next && next.from - now < 60*60e3) text = 'Agli news: ' + next.title + ' · ' + at(next.t);
+    else if (this.state === 'fail' && now - (this.failAt || (this.failAt = now)) < 8000){ text = 'News list nahi aayi · Settings me time daalein'; bg = '#d97706'; }
+        el.textContent = text; el.style.display = text ? 'block' : 'none'; el.style.background = bg;
+  },
+  start(){
+    const tick = async () => { if (Date.now() - this.tried > 30*60e3) await this.load(); this.banner(); Render.draw(); };
+    tick(); setInterval(tick, 15000);
+  }
+};
+
 const Strat = {
   run(bricks, o){
     const hi = b => Math.max(b.o,b.c), lo = b => Math.min(b.o,b.c), n = bricks.length;
@@ -1994,6 +2056,7 @@ const Strat = {
     const fast = o.fEma ? ema(o.fast) : null, slow = o.fEma ? ema(o.slow) : null;
     const mid = (i,len) => { if (i < len-1) return null; let h=-Infinity, l=Infinity; for (let j=i-len+1;j<=i;j++){ h=Math.max(h,hi(bricks[j])); l=Math.min(l,lo(bricks[j])); } return (h+l)/2; };
     const allowed = (i,d) => {
+      if (o.news && o.news.some(z => bricks[i].t >= z[0] && bricks[i].t <= z[1])) return false; // news: no new entry
       if (o.fEma && !(i >= o.slow-1 && (fast[i]-slow[i])*d > 0)) return false;
       if (o.fCloud){
         const j = i - o.cloud.shift; if (j < 0) return false;
@@ -2030,7 +2093,7 @@ const Strat = {
   },
   trades(bricks){
     const o = { kLen:Extra.len('stK'), kS:Extra.len('stKs'), dS:Extra.len('stD'), sma:Extra.len('smaLen'),
-      fCloud: false, fCross: Extra.get('fCross') === 'on', fEma: Extra.get('fCross') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
+      fCloud: false, news: News.zones().map(z => [z.from, z.to]), fCross: Extra.get('fCross') === 'on', fEma: Extra.get('fCross') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
       cloud: { conv:ichiP('classic','ichiConv'), base:ichiP('classic','ichiBase'), spanB:ichiP('classic','ichiSpanB'), shift:Math.max(0, ichiP('classic','ichiDisplacement')-1) } };
     const last = bricks[bricks.length-1], key = [state.symbol, state.tf, bricks.length, last && last.t, last && last.c, bricks[0] && bricks[0].t, JSON.stringify(o)].join('|');
     if (this.key !== key){ this.key = key; this.cache = this.run(bricks, o); }
@@ -2112,6 +2175,13 @@ const Strat = {
       ctx.font = 'bold 10px sans-serif';
     };
     // pehle saare signal, taaki labels unse bach kar lagen
+    // light red columns where news blocked new entries
+    const zones = News.zones();
+    if (zones.length){
+      const step = Math.abs(xToPx(a+1) - xToPx(a)) || 6; ctx.fillStyle = 'rgba(220,38,38,.09)';
+      for (let i=Math.max(0,a); i<=Math.min(b, bricks.length-1); i++)
+        if (zones.some(z => bricks[i].t >= z.from && bricks[i].t <= z.to)) ctx.fillRect(xToPx(i)-step/2, R.padTop, step, R.h-R.padTop-R.padBottom);
+    }
     for (const t of all){
       if (t.entry < a || t.entry > b) continue;
       const e = bricks[t.entry];
@@ -5542,6 +5612,7 @@ window.addEventListener('DOMContentLoaded', async ()=>{
   Extra.bind();
   // show the current symbol's spread whenever something is tapped (settings may be opened after a symbol change)
   document.addEventListener('click', () => { const el = document.querySelector('[data-x="spreadPx"]'); if (el && el !== document.activeElement) el.value = Extra.get('spreadPx'); });
+  try{ News.start(); }catch(e){ console.error('news', e); }
   try{ setupDrag(); }catch(e){ console.error('drag', e); }
   try{ setupEnhancements(); }catch(e){ console.error('enhancements', e); }
   refreshSymbolsFromBinance(); // fills the picker with every perpetual (runs alongside the first chart load)
