@@ -586,11 +586,9 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div id="alliSection" data-gone></div>
     <h4>Stoch Strategy</h4>
     <div class="row">Signal symbol <select data-x="stratSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option></select></div>
-    <div class="row">Ichimoku cloud filter <select data-x="fCloud"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">EMA cross par pehli entry <select data-x="fCross"><option value="off">Off</option><option value="on">On</option></select></div>
-    <div class="row">EMA trend filter <select data-x="fEma"><option value="off">Off</option><option value="on">On</option></select></div>
-    <div class="row">Filter EMA fast <input type="number" data-x="fEmaFast" value="9" min="1" max="300" step="1"></div>
-    <div class="row">Filter EMA slow <input type="number" data-x="fEmaSlow" value="26" min="1" max="300" step="1"></div>
+    <div class="row">Cross EMA fast <input type="number" data-x="fEmaFast" value="9" min="1" max="300" step="1"></div>
+    <div class="row">Cross EMA slow <input type="number" data-x="fEmaSlow" value="26" min="1" max="300" step="1"></div>
     <div class="row">Starting balance ($) <input type="number" data-x="capital" value="100" min="0" step="1"></div>
     <div class="row">Lot size <input type="number" data-x="lot" value="0.01" min="0" step="0.01"></div>
     <div class="row">Spread ($, 0.01 lot par) <input type="number" data-x="spreadPx" value="0" min="0" step="0.01"></div>
@@ -2032,7 +2030,7 @@ const Strat = {
   },
   trades(bricks){
     const o = { kLen:Extra.len('stK'), kS:Extra.len('stKs'), dS:Extra.len('stD'), sma:Extra.len('smaLen'),
-      fCloud: Extra.get('fCloud') === 'on', fCross: Extra.get('fCross') === 'on', fEma: Extra.get('fEma') === 'on' || Extra.get('fCross') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
+      fCloud: false, fCross: Extra.get('fCross') === 'on', fEma: Extra.get('fCross') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
       cloud: { conv:ichiP('classic','ichiConv'), base:ichiP('classic','ichiBase'), spanB:ichiP('classic','ichiSpanB'), shift:Math.max(0, ichiP('classic','ichiDisplacement')-1) } };
     const last = bricks[bricks.length-1], key = [state.symbol, state.tf, bricks.length, last && last.t, last && last.c, bricks[0] && bricks[0].t, JSON.stringify(o)].join('|');
     if (this.key !== key){ this.key = key; this.cache = this.run(bricks, o); }
@@ -2128,7 +2126,7 @@ const Strat = {
     const rows = this.money(all);
     const dark = state.theme === 'dark', ink = dark ? '#ffffff' : '#0b0e17';
     const net = rows.balance - rows.start, tone = v => v > 0.004 ? col.up : v < -0.004 ? col.down : ink;
-    const filters = (Extra.get('fCloud') === 'on' ? ' · Cloud' : '') + (Extra.get('fEma') === 'on' ? ' · EMA' : '');
+    const filters = (Extra.get('fCross') === 'on' ? ' · EMA' : '');
     const total = rows.win + rows.loss + rows.even, rate = total ? Math.round(rows.win/total*100) : 0;
     const head = 'Lot ' + Extra.get('lot') + ' · Sp $' + rows.spread.toFixed(2) + filters;
     const list = [
