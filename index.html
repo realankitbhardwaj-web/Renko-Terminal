@@ -1596,7 +1596,7 @@ const ClassicRenko = {
           this.lastClose = c; this.dir = 1; continue;
         }
         if (this.dir===1 && (this.lastClose - price) >= 2*box){
-          const o=this.lastClose, c=this.lastClose-box;
+          const o=this.lastClose-box, c=this.lastClose-2*box; // reversal: one brick, set one level back
           this.pushBrick({ t, o, c, dir:-1 });
           this.lastClose = c; this.dir = -1; continue;
         }
@@ -1612,7 +1612,7 @@ const ClassicRenko = {
           this.lastClose = c; this.dir = -1; continue;
         }
         if (price - this.lastClose >= 2*box){
-          const o=this.lastClose, c=this.lastClose+box;
+          const o=this.lastClose+box, c=this.lastClose+2*box; // reversal: one brick, set one level back
           this.pushBrick({ t, o, c, dir:1 });
           this.lastClose = c; this.dir = 1; continue;
         }
@@ -3680,7 +3680,7 @@ const Render = {
     const el = document.getElementById('brickProg'); if (!el) return;
     const bp = this.brickProgress(price);
     if (!bp || state.livePrice == null){ el.style.display = 'none'; return; }
-    const f = v => v>=100 ? v.toFixed(0) : v>=10 ? v.toFixed(1) : v>=1 ? v.toFixed(2) : v.toFixed(4);
+    const f = v => v>=100 ? v.toFixed(0) : v>=10 ? v.toFixed(1) : (v>=0.01 || v===0 || price>=10) ? v.toFixed(2) : v.toFixed(4);
     el.innerHTML = `<span class="u">▲ ${f(bp.up)}</span><span class="d">▼ ${f(bp.dn)}</span>`;
     el.style.display = 'flex';
     const y = yToPx(price);
@@ -4797,7 +4797,7 @@ function updateLivePriceBar(){
     const diff = last - state.dayOpenPrice;
     const pct = diff/state.dayOpenPrice*100;
     const sign = diff>=0 ? '+' : '';
-    chEl.textContent = `${sign}${fmt(diff)} (${sign}${pct.toFixed(2)}%)`;
+    chEl.textContent = `${sign}${Math.abs(last) >= 10 ? diff.toFixed(2) : fmt(diff)} (${sign}${pct.toFixed(2)}%)`;
     chEl.className = diff>=0 ? 'up' : 'dn';
     priceEl.className = diff>=0 ? 'up' : 'dn';
   } else {
