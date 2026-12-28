@@ -587,6 +587,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <h4>Stoch Strategy</h4>
     <div class="row">Signal symbol <select data-x="stratSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option></select></div>
     <div class="row">Ichimoku cloud filter <select data-x="fCloud"><option value="off">Off</option><option value="on">On</option></select></div>
+    <div class="row">EMA cross par pehli entry <select data-x="fCross"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">EMA trend filter <select data-x="fEma"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">Filter EMA fast <input type="number" data-x="fEmaFast" value="9" min="1" max="300" step="1"></div>
     <div class="row">Filter EMA slow <input type="number" data-x="fEmaSlow" value="26" min="1" max="300" step="1"></div>
@@ -2016,13 +2017,22 @@ const Strat = {
         if (sma[i-1]!=null && (close[i-1]-sma[i-1])*d >= 0 && (close[i]-sma[i])*d < 0) close_(i, fill[i], 'SMA');
         else if (sig === -d) close_(i, fill[i], 'FLIP');
       }
+      // first entry of a new cloud: the EMA cross itself (closes a trade running the other way)
+      if (o.fCross && i >= o.slow){
+        const now = fast[i]-slow[i], before = fast[i-1]-slow[i-1];
+        const cd = before <= 0 && now > 0 ? 1 : before >= 0 && now < 0 ? -1 : 0;
+        if (cd){
+          if (t && t.d === -cd) close_(i, fill[i], 'FLIP');
+          if (!t && allowed(i,cd)){ t = { d:cd, entry:i, price:fill[i] }; trades.push(t); }
+        }
+      }
       if (!t && sig && allowed(i,sig)){ t = { d:sig, entry:i, price:fill[i] }; trades.push(t); }
     }
     return trades;
   },
   trades(bricks){
     const o = { kLen:Extra.len('stK'), kS:Extra.len('stKs'), dS:Extra.len('stD'), sma:Extra.len('smaLen'),
-      fCloud: Extra.get('fCloud') === 'on', fEma: Extra.get('fEma') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
+      fCloud: Extra.get('fCloud') === 'on', fCross: Extra.get('fCross') === 'on', fEma: Extra.get('fEma') === 'on' || Extra.get('fCross') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
       cloud: { conv:ichiP('classic','ichiConv'), base:ichiP('classic','ichiBase'), spanB:ichiP('classic','ichiSpanB'), shift:Math.max(0, ichiP('classic','ichiDisplacement')-1) } };
     const last = bricks[bricks.length-1], key = [state.symbol, state.tf, bricks.length, last && last.t, last && last.c, bricks[0] && bricks[0].t, JSON.stringify(o)].join('|');
     if (this.key !== key){ this.key = key; this.cache = this.run(bricks, o); }
@@ -5530,6 +5540,7 @@ window.addEventListener('DOMContentLoaded', async ()=>{
   }
   Alerts.cfg.smaFlip = false; Alerts.save(); Alerts.refreshBell();
   if (!state.settings.mig2){ state.settings.mig2 = true; state.settings.lot = 0.01; saveLayout(); }
+  if (!state.settings.mig3){ state.settings.mig3 = true; state.settings.fCross = 'on'; state.settings.fEma = 'on'; saveLayout(); }
   Extra.bind();
   // show the current symbol's spread whenever something is tapped (settings may be opened after a symbol change)
   document.addEventListener('click', () => { const el = document.querySelector('[data-x="spreadPx"]'); if (el && el !== document.activeElement) el.value = Extra.get('spreadPx'); });
