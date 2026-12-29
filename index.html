@@ -461,7 +461,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
         <button class="fsBtn" id="fsToggleTopbar" title="Exit fullscreen">⛶</button>
       </div>
       <div id="indicatorDropdown" class="dropdown-panel hidden">
-        <button style="display:none" class="chip-btn active" id="btnST">Supertrend</button>
+        <button class="chip-btn active" id="btnST">Supertrend</button>
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnICHI">Ichimoku</button>
         <button style="display:none" class="chip-btn" id="btnALLI">Alligator</button>
@@ -527,7 +527,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div id="boxSizeInfo" style="font-size:11px; color:var(--muted); padding:0 0 6px;"></div>
     </div>
 
-    <div data-gone><h4>Supertrend</h4>
+    <div><h4>Supertrend</h4>
     <div class="row">Calculation mode <select data-src="st"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
     <div class="row">Source
       <select id="stSource"><option value="close" selected>Close</option><option value="hl2">HL2</option></select>
@@ -839,7 +839,7 @@ const state = {
   theme: 'dark' // 'light' | 'dark'
 };
 // Supertrend, Alligator, Bollinger Bands hata diye: saved layout/preset bhi inhe on nahi kar sakta
-['supertrend','alligator','bbOn'].forEach(k => Object.defineProperty(state.indicators, k, { get:()=>false, set(){}, enumerable:true }));
+['alligator','bbOn'].forEach(k => Object.defineProperty(state.indicators, k, { get:()=>false, set(){}, enumerable:true }));
 
 /* ---------------------------------------------------------------------
    1. REST — historical data
@@ -5570,6 +5570,7 @@ window.addEventListener('DOMContentLoaded', async ()=>{
   if (!state.settings.mig2){ state.settings.mig2 = true; state.settings.lot = 0.01; saveLayout(); }
   if (!state.settings.mig3){ state.settings.mig3 = true; state.settings.fCross = 'on'; state.settings.fEma = 'on'; saveLayout(); }
   if (!state.settings.mig4){ state.settings.mig4 = true; state.indicators.stochOn = true; document.getElementById('btnSTOCH').classList.add('active'); saveLayout(); }
+  if (!state.settings.mig5){ state.settings.mig5 = true; state.indicators.supertrend = true; document.getElementById('btnST').classList.add('active'); saveLayout(); Indicators.recompute && Indicators.recompute(); }
   Extra.bind();
   // show the current symbol's spread whenever something is tapped (settings may be opened after a symbol change)
   document.addEventListener('click', () => { const el = document.querySelector('[data-x="spreadPx"]'); if (el && el !== document.activeElement) el.value = Extra.get('spreadPx'); });
