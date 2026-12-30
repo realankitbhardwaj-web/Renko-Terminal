@@ -1777,13 +1777,13 @@ function lowestArr(vals, i, period){
    parameters, component looks (on/off, colour, width, line style), cloud, Tenkan-Kijun fill and cross signals ---- */
 const ICHI_LOOK = {
   classic: {
-    tenkan: { on:true,  color:'#2962ff', width:1.4, style:'solid'  },
+    tenkan: { on:false, color:'#2962ff', width:1.4, style:'solid'  },
     kijun:  { on:true,  color:'#e53935', width:1.4, style:'solid'  },
     spanA:  { on:true,  color:'#43a047', width:1,   style:'solid'  },
     spanB:  { on:true,  color:'#ef5350', width:1,   style:'solid'  },
-    chikou: { on:true, color:'#43a047', width:1.2, style:'dashed' },
+    chikou: { on:false, color:'#43a047', width:1.2, style:'dashed' },
     cloud:  { on:true,  up:'#43a047', down:'#ef5350', opacity:18 },
-    tkFill: { on:true, up:'#2962ff', down:'#e53935', opacity:15 }
+    tkFill: { on:false, up:'#2962ff', down:'#e53935', opacity:15 }
   },
 
 };
@@ -1798,7 +1798,7 @@ function ichiP(kind, key){
   const d = ICHI_KIND[kind].params.find(p => p[0] === key), v = state.settings[key];
   return (typeof v === 'number' && isFinite(v) && v > 0) ? v : (d ? d[2] : 0);
 }
-function ichiCfg(k, kind){ kind = kind || 'classic'; if (['chikou','tenkan','tkFill'].includes(k)) return { on:false }; const st = (state.indicators[ICHI_KIND[kind].styleKey] || {})[k] || {}; return Object.assign({}, ICHI_LOOK[kind][k], st); }
+function ichiCfg(k, kind){ kind = kind || 'classic'; const st = (state.indicators[ICHI_KIND[kind].styleKey] || {})[k] || {}; return Object.assign({}, ICHI_LOOK[kind][k], st); }
 function hexRgba(hex, a){
   const h = String(hex || '#000').replace('#',''), f = h.length === 3 ? h.split('').map(c=>c+c).join('') : h.padEnd(6,'0');
   return 'rgba(' + parseInt(f.slice(0,2),16) + ',' + parseInt(f.slice(2,4),16) + ',' + parseInt(f.slice(4,6),16) + ',' + a + ')';
@@ -1846,7 +1846,7 @@ function buildIchiSection(kind){
   const K = ICHI_KIND[kind], box = document.getElementById(K.pre + 'Section'); if (!box) return;
   const S = state.settings, src = document.getElementById('emaBuySym'), symOpts = src ? src.innerHTML : '<option value="triangle">▲ Triangle</option>';
   const opt = (v, cur) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + v + '</option>';
-  const names = { kijun:'Base line', spanA:'Span A', spanB:'Span B' };
+  const names = { tenkan:'Conversion line', kijun:'Base line', spanA:'Span A', spanB:'Span B', chikou:'Chikou (lagging)' };
   let h = '';
   for (const p of K.params) h += '<div class="row">' + p[1] + ' <input type="number" data-p="' + p[0] + '" min="' + p[3] + '" max="' + p[4] + '" step="' + p[5] + '" value="' + ichiP(kind, p[0]) + '"></div>';
   for (const k of Object.keys(names)){
@@ -1861,6 +1861,7 @@ function buildIchiSection(kind){
            '<input type="color" data-k="' + k + '" data-f="up" value="' + c.up + '"><input type="color" data-k="' + k + '" data-f="down" value="' + c.down + '">' +
            '<input type="number" data-k="' + k + '" data-f="opacity" step="1" min="2" max="80" value="' + c.opacity + '"></div>'; };
   h += band('cloud', 'Cloud (up / down / opacity %)');
+  h += band('tkFill', 'Conversion/Base fill');
   h += '<div class="row"><button data-reset="1" style="width:100%">Reset ' + K.label + ' look</button></div>';
   box.innerHTML = h;
   const bs = box.querySelector('[data-s="bs"]'), ss = box.querySelector('[data-s="ss"]');
