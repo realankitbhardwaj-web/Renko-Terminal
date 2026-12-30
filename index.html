@@ -402,7 +402,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
 #bottomBar #zoomBox button{height:18px !important; width:30px !important; font-size:15px !important; padding:0 !important; display:flex; align-items:center; justify-content:center; line-height:1;}
 /* latency badge: same white pill as +/− and Live */
 #bottomBar #latBadge{background:var(--floatBg); border:1px solid var(--border); box-shadow:0 4px 14px rgba(0,0,0,.18); line-height:18px;}
-#btnEMA,#btnSTOCH,#btnSMA,#btnZLK,#btnSessionBreaks,#stochPane,#stochGrip{display:none !important;}
+#btnST,#btnEMA,#btnSTOCH,#btnSMA,#btnZLK,#btnSessionBreaks,#stochPane,#stochGrip{display:none !important;}
 </style>
 </head>
 <body>
@@ -491,7 +491,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
   <div id="drawerBackdrop"></div>
   <div id="settingsDrawer">
     <button id="closeSettings">✕</button>
-    <h3>Settings</h3>
+    <h3>Settings (v4)</h3>
     <input id="setSearch" type="search" placeholder="Search settings…" autocomplete="off">
     <div id="presetBox"><select id="presetSel"></select><button class="chip-btn" id="presetLoad">Load</button><button class="chip-btn" id="presetSave">Save…</button><button class="chip-btn" id="presetDel" title="Delete preset">🗑</button></div>
 
@@ -528,7 +528,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div id="boxSizeInfo" style="font-size:11px; color:var(--muted); padding:0 0 6px;"></div>
     </div>
 
-    <div><h4>Supertrend</h4>
+    <div style="display:none"><h4>Supertrend</h4>
     <div class="row">Calculation mode <select data-src="st"><option value="renko">Renko bricks</option><option value="candle">Candles</option></select></div>
     <div class="row">Source
       <select id="stSource"><option value="close" selected>Close</option><option value="hl2">HL2</option></select>
@@ -599,29 +599,29 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div class="row">Lot size <input type="number" data-x="lot" value="0.01" min="0" step="0.01"></div>
     <div class="row">Spread ($, 0.01 lot par) <input type="number" data-x="spreadPx" value="0.21" min="0" step="0.01"></div>
 
-    <h4>Strategy: Base line signal</h4>
-    <div class="row">Signal <select data-x="sigBase"><option value="on">On</option><option value="off">Off</option></select></div>
+    <h4 style="display:none">Strategy: Base line signal</h4>
+    <div class="row" style="display:none">Signal <select data-x="sigBase"><option value="on">On</option><option value="off">Off</option></select></div>
     <div class="row">Shape <select data-x="baseSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option></select></div>
     <div class="row">Buy color <input type="color" data-x="baseBuy"></div>
     <div class="row">Sell color <input type="color" data-x="baseSell"></div>
     <div class="row">Size <input type="number" data-x="baseSize" min="3" max="14" step="1"></div>
-    <h4>Strategy: EMA cloud signal</h4>
-    <div class="row">Signal <select data-x="sigEc"><option value="on">On</option><option value="off">Off</option></select></div>
+    <h4 style="display:none">Strategy: EMA cloud signal</h4>
+    <div class="row" style="display:none">Signal <select data-x="sigEc"><option value="on">On</option><option value="off">Off</option></select></div>
     <div class="row">Shape <select data-x="ecSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option></select></div>
     <div class="row">Buy color <input type="color" data-x="ecBuy"></div>
     <div class="row">Sell color <input type="color" data-x="ecSell"></div>
     <div class="row">Size <input type="number" data-x="ecSize" min="3" max="14" step="1"></div>
-    <h4>Strategy: Supertrend signal</h4>
-    <div class="row">Signal <select data-x="sigSt"><option value="on">On</option><option value="off">Off</option></select></div>
+    <h4 style="display:none">Strategy: Supertrend signal</h4>
+    <div class="row" style="display:none">Signal <select data-x="sigSt"><option value="on">On</option><option value="off">Off</option></select></div>
     <div class="row">Shape <select data-x="stSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option></select></div>
     <div class="row">Buy color <input type="color" data-x="stBuy"></div>
     <div class="row">Sell color <input type="color" data-x="stSell"></div>
     <div class="row">Size <input type="number" data-x="stSize" min="3" max="14" step="1"></div>
     <h4>Strategy: rules and exit</h4>
-    <div class="row">Supertrend rule (SELL mein BUY nahi) <select data-x="stRule"><option value="on">On</option><option value="off">Off</option></select></div>
-    <div class="row">EMA cloud direction rule <select data-x="ecRule"><option value="on">On</option><option value="off">Off</option></select></div>
-    <div class="row">Span cloud rule <select data-x="cloudRule"><option value="on">On</option><option value="off">Off</option></select></div>
-    <div class="row">Base line flat rule <select data-x="flatRule"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row" style="display:none">Supertrend rule (SELL mein BUY nahi) <select data-x="stRule"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row" style="display:none">EMA cloud direction rule <select data-x="ecRule"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row" style="display:none">Span cloud rule <select data-x="cloudRule"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row" style="display:none">Base line flat rule <select data-x="flatRule"><option value="on">On</option><option value="off">Off</option></select></div>
     <div class="row">Strategy ON mein Supertrend ke alag markers <select data-x="stMark"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">Latest signal bounce <select data-x="bounce"><option value="on">On</option><option value="off">Off</option></select></div>
     <div class="row">Exit label <select data-x="exLabel"><option value="on">On</option><option value="off">Off</option></select></div>
@@ -1777,13 +1777,13 @@ function lowestArr(vals, i, period){
    parameters, component looks (on/off, colour, width, line style), cloud, Tenkan-Kijun fill and cross signals ---- */
 const ICHI_LOOK = {
   classic: {
-    tenkan: { on:false, color:'#2962ff', width:1.4, style:'solid'  },
+    tenkan: { on:true,  color:'#2962ff', width:1.4, style:'solid'  },
     kijun:  { on:true,  color:'#e53935', width:1.4, style:'solid'  },
     spanA:  { on:true,  color:'#43a047', width:1,   style:'solid'  },
     spanB:  { on:true,  color:'#ef5350', width:1,   style:'solid'  },
     chikou: { on:false, color:'#43a047', width:1.2, style:'dashed' },
     cloud:  { on:true,  up:'#43a047', down:'#ef5350', opacity:18 },
-    tkFill: { on:false, up:'#2962ff', down:'#e53935', opacity:15 }
+    tkFill: { on:true, up:'#2962ff', down:'#e53935', opacity:15 }
   },
 
 };
@@ -1798,7 +1798,7 @@ function ichiP(kind, key){
   const d = ICHI_KIND[kind].params.find(p => p[0] === key), v = state.settings[key];
   return (typeof v === 'number' && isFinite(v) && v > 0) ? v : (d ? d[2] : 0);
 }
-function ichiCfg(k, kind){ kind = kind || 'classic'; const st = (state.indicators[ICHI_KIND[kind].styleKey] || {})[k] || {}; return Object.assign({}, ICHI_LOOK[kind][k], st); }
+function ichiCfg(k, kind){ kind = kind || 'classic'; if (['spanA','spanB','cloud'].includes(k)) return { on:false }; const st = (state.indicators[ICHI_KIND[kind].styleKey] || {})[k] || {}; return Object.assign({}, ICHI_LOOK[kind][k], st); }
 function hexRgba(hex, a){
   const h = String(hex || '#000').replace('#',''), f = h.length === 3 ? h.split('').map(c=>c+c).join('') : h.padEnd(6,'0');
   return 'rgba(' + parseInt(f.slice(0,2),16) + ',' + parseInt(f.slice(2,4),16) + ',' + parseInt(f.slice(4,6),16) + ',' + a + ')';
@@ -1846,7 +1846,7 @@ function buildIchiSection(kind){
   const K = ICHI_KIND[kind], box = document.getElementById(K.pre + 'Section'); if (!box) return;
   const S = state.settings, src = document.getElementById('emaBuySym'), symOpts = src ? src.innerHTML : '<option value="triangle">▲ Triangle</option>';
   const opt = (v, cur) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + v + '</option>';
-  const names = { tenkan:'Conversion line', kijun:'Base line', spanA:'Span A', spanB:'Span B', chikou:'Chikou (lagging)' };
+  const names = { tenkan:'Conversion line', kijun:'Base line', chikou:'Chikou (lagging)' };
   let h = '';
   for (const p of K.params) h += '<div class="row">' + p[1] + ' <input type="number" data-p="' + p[0] + '" min="' + p[3] + '" max="' + p[4] + '" step="' + p[5] + '" value="' + ichiP(kind, p[0]) + '"></div>';
   for (const k of Object.keys(names)){
@@ -1860,7 +1860,6 @@ function buildIchiSection(kind){
     return '<div class="emaRow"><input type="checkbox" data-k="' + k + '" data-f="on"' + (c.on ? ' checked' : '') + '><span style="flex:1">' + label + '</span>' +
            '<input type="color" data-k="' + k + '" data-f="up" value="' + c.up + '"><input type="color" data-k="' + k + '" data-f="down" value="' + c.down + '">' +
            '<input type="number" data-k="' + k + '" data-f="opacity" step="1" min="2" max="80" value="' + c.opacity + '"></div>'; };
-  h += band('cloud', 'Cloud (up / down / opacity %)');
   h += band('tkFill', 'Conversion/Base fill');
   h += '<div class="row"><button data-reset="1" style="width:100%">Reset ' + K.label + ' look</button></div>';
   box.innerHTML = h;
@@ -2077,35 +2076,27 @@ const Extra = {
 
 /* ===== Stochastic cross + brick flip strategy (finished Renko bricks only) ===== */
 const Strat = {
-  // Conversion / Base cross. No trade, and exit, while either line is flat.
-  run(bricks, o, stDir){
+  // Buy: conversion crosses above base. Exit: conversion AND base both flat (after it has moved our way) or opposite cross.
+  // Re-entry: brick closes above the highest brick of the last exited trade. Sell is the mirror.
+  run(bricks, o){
     const hi = b => Math.max(b.o,b.c), lo = b => Math.min(b.o,b.c), n = bricks.length;
     const mid = len => bricks.map((_,i) => { if (i < len-1) return null; let h=-Infinity, l=Infinity; for (let j=i-len+1;j<=i;j++){ h=Math.max(h,hi(bricks[j])); l=Math.min(l,lo(bricks[j])); } return (h+l)/2; });
-    const T = mid(o.cloud.conv), K = mid(o.cloud.base), B = mid(o.cloud.spanB);
-    const trades = []; let t = null, side = 0, sig = 0, src = 'base', fresh = false, eSide = 0;
+    const T = mid(o.cloud.conv), K = mid(o.cloud.base), trades = [];
+    let t = null, side = 0, level = null, moved = false, top = 0, bot = 0;
     const end = (i,why) => { t.exit = i; t.exitPrice = bricks[i].c; t.why = why; t.pts = (bricks[i].c - t.price)*t.d; t = null; };
-    const kf = 2/(o.ecFast+1), ks = 2/(o.ecSlow+1); let F = null, S = null;
-    for (let i=0;i<n;i++){
-      const c = bricks[i].c; F = F == null ? c : c*kf + F*(1-kf); S = S == null ? c : c*ks + S*(1-ks);
-      const trend = stDir[i] == null ? 0 : stDir[i] === 1 ? 1 : -1;   // Supertrend ki direction
-      const emit = (d, from) => { if (o.stRule && d !== trend) return; sig = d; src = from; fresh = true; };
-      const now = T[i] == null || K[i] == null ? 0 : T[i] > K[i] ? 1 : T[i] < K[i] ? -1 : 0;
-      if (now && now !== side){ if (side && o.sigBase) emit(now, 'base'); side = now; }
-      const eNow = F > S ? 1 : F < S ? -1 : 0;
-      if (eNow && eNow !== eSide){ if (eSide && o.sigEc && i >= o.ecSlow) emit(eNow, 'ec'); eSide = eNow; }
-      if (i > 0 && stDir[i-1] != null && stDir[i] !== stDir[i-1]){
-        if (o.sigSt) emit(trend, 'st');
-        else if (o.stRule){ sig = 0; if (o.sigBase && side === trend) emit(trend, 'base'); else if (o.sigEc && eSide === trend) emit(trend, 'ec'); }
-      }
-      if (i < 1 || K[i] == null || K[i-1] == null) continue;
-      const move = Math.abs(K[i]-K[i-1]) < 1e-9 ? 0 : K[i] > K[i-1] ? 1 : -1;   // 0 = base line flat
-      if (t && o.stRule && trend === -t.d) end(i, 'ST');
-      else if (t && sig === -t.d) end(i, 'FLIP');
-      else if (t && o.flatRule && !move) end(i, 'FLAT');
-      // flat rule ON: base line signal ki taraf chale tab entry (dobara bhi); OFF: har signal ek baar
-      if (!t && sig && (o.flatRule ? move === sig : fresh) && (!o.stRule || sig === trend) && (!o.ecRule || eNow === sig) && (!o.cloudRule || cloudOk(bricks, i, sig))){
-        t = { d:sig, src, entry:i, price:c }; trades.push(t); fresh = false;
-      }
+    const open = (i,d) => { t = { d, src:'base', entry:i, price:bricks[i].c }; trades.push(t); moved = false; level = null; top = hi(bricks[i]); bot = lo(bricks[i]); };
+    for (let i=1;i<n;i++){
+      if (T[i] == null || K[i] == null || K[i-1] == null) continue;
+      const now = T[i] > K[i] ? 1 : T[i] < K[i] ? -1 : 0;
+      const cross = !!now && !!side && now !== side; if (now) side = now;
+      const move = Math.abs(K[i]-K[i-1]) < 1e-9 ? 0 : K[i] > K[i-1] ? 1 : -1;
+      if (cross){ if (t) end(i,'FLIP'); open(i, now); moved = move === now; continue; }
+      if (t){
+        top = Math.max(top, hi(bricks[i])); bot = Math.min(bot, lo(bricks[i]));
+        const tFlat = Math.abs(T[i]-T[i-1]) < 1e-9;
+        if (move === t.d || (T[i]-T[i-1])*t.d > 1e-9) moved = true;
+        else if (!move && tFlat && moved){ level = t.d === 1 ? top : bot; end(i,'FLAT'); }
+      } else if (level != null && (side === 1 ? bricks[i].c > level + 1e-9 : bricks[i].c < level - 1e-9)){ open(i, side); moved = move === side; }
     }
     return trades;
   },
@@ -2117,7 +2108,7 @@ const Strat = {
     o.ecFast = Extra.len('ecFast'); o.ecSlow = Extra.len('ecSlow'); o.stCfg = [state.settings.stPeriod, state.settings.stMult, state.settings.stSource];
     const last = bricks[bricks.length-1], key = [state.symbol, state.tf, bricks.length, last && last.t, last && last.c, bricks[0] && bricks[0].t, JSON.stringify(o)].join('|');
     if (this.key !== key){ this.key = key; const synth = bricks.map(b => ({ h:hiOf(b), l:loOf(b), c:b.c }));
-      this.cache = this.run(bricks, o, synth.length ? Indicators.supertrendCore(synth, ...o.stCfg).dir : []); }
+      this.cache = this.run(bricks, o); }
     return this.cache;
   },
   // 1 lot: gold 100 oz, silver 5000 oz, crypto 1 coin (usual MT5 values)
@@ -2209,7 +2200,7 @@ const Strat = {
     const rows = this.money(all);
     const dark = state.theme === 'dark', ink = dark ? '#ffffff' : '#0b0e17';
     const net = rows.balance - rows.start, tone = v => v > 0.004 ? col.up : v < -0.004 ? col.down : ink;
-    const filters = Extra.get('cloudRule') === 'on' ? ' · Cloud' : '';
+    const filters = '';
     const total = rows.win + rows.loss + rows.even, rate = total ? Math.round(rows.win/total*100) : 0;
     const head = 'Lot ' + Extra.get('lot') + ' · Sp $' + rows.spread.toFixed(2) + filters;
     const list = [
@@ -2688,7 +2679,8 @@ function cloudOk(bars, i, d){
 // every other indicator and the strategy stay off, even if an old preset turns them on
 function onlyIchimoku(){
   const ind = state.indicators;
-  for (const k of Object.keys(ind)) if (ind[k] === true && k !== 'ichimoku' && k !== 'stratOn' && k !== 'supertrend') ind[k] = false;
+  for (const k of Object.keys(ind)) if (ind[k] === true && k !== 'ichimoku' && k !== 'stratOn') ind[k] = false;
+  ind.supertrend = ind.emaOn = ind.zlkOn = false;
   ind.stochOn = ind.smaOn = ind.bbOn = false;
 }
 const Render = {
@@ -3120,7 +3112,7 @@ const Render = {
       if (state.indicators.reversalZones) Overlays.drawReversalZones(ctx, startIdx, endIdx, xToPx, yToPx);
     }
 
-    Extra.emaCloud(this, series, startIdx, endIdx, xToPx, yToPx);
+    
     Extra.draw(this, series, startIdx, endIdx, xToPx, yToPx);
     if (state.indicators.stratOn) Strat.draw(this, series, startIdx, endIdx, xToPx, yToPx);
 
@@ -5695,6 +5687,13 @@ window.addEventListener('appinstalled', ()=>{ _installEvt = null; const b = docu
 document.addEventListener('DOMContentLoaded', ()=>{
   const b = document.getElementById('btnInstall');
   if (b) b.onclick = async ()=>{ if (!_installEvt) return; _installEvt.prompt(); try{ await _installEvt.userChoice; }catch(e){} _installEvt = null; b.style.display = 'none'; };
+});
+</script>
+<script>
+document.querySelectorAll('#settingsDrawer h4').forEach(h => {
+  if (!/EMA|Supertrend|ZLEMA/i.test(h.textContent)) return;
+  h.style.setProperty('display','none','important');
+  for (let e = h.nextElementSibling; e && e.tagName !== 'H4' && !e.querySelector('h4'); e = e.nextElementSibling) e.style.setProperty('display','none','important');
 });
 </script>
 </body>
