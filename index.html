@@ -586,7 +586,11 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div id="alliSection" data-gone></div>
     <h4>Stoch Strategy</h4>
     <div class="row">Signal symbol <select data-x="stratSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option></select></div>
-        <div class="row">EMA cross par pehli entry <select data-x="fCross"><option value="off">Off</option><option value="on">On</option></select></div>
+        <div class="row">Angle filter <select data-x="angOn"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Angle kis line ka <select data-x="angSrc"><option value="ema">EMA fast</option><option value="slow">EMA slow</option><option value="sma">SMA</option></select></div>
+    <div class="row">Angle kitni bricks par <input type="number" data-x="angLen" value="3" min="1" max="50" step="1"></div>
+    <div class="row">Minimum angle (°) <input type="number" data-x="angMin" value="20" min="0" max="44" step="1"></div>
+    <div class="row">EMA cross par pehli entry <select data-x="fCross"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">Cross EMA fast <input type="number" data-x="fEmaFast" value="9" min="1" max="300" step="1"></div>
     <div class="row">Cross EMA slow <input type="number" data-x="fEmaSlow" value="26" min="1" max="300" step="1"></div>
     <div class="row">Starting balance ($) <input type="number" data-x="capital" value="100" min="0" step="1"></div>
@@ -1885,7 +1889,7 @@ function buildAlliSection(){
 
 /* ===== Stochastic pane + SMA + Bollinger Bands (calculated on Renko bricks) ===== */
 const Extra = {
-  def: { stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
+  def: { angOn:'on', angSrc:'ema', angLen:3, angMin:20, stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
   get(k){
     if (k === 'spreadPx'){
       const s = String(state.symbol).toUpperCase(), own = (state.settings.feeBy || {})[s];
@@ -2029,6 +2033,12 @@ const Strat = {
     const fast = o.fEma ? ema(o.fast) : null, slow = o.fEma ? ema(o.slow) : null;
     const mid = (i,len) => { if (i < len-1) return null; let h=-Infinity, l=Infinity; for (let j=i-len+1;j<=i;j++){ h=Math.max(h,hi(bricks[j])); l=Math.min(l,lo(bricks[j])); } return (h+l)/2; };
     const allowed = (i,d) => {
+      if (o.ang){
+        // angle of the line, measured in bricks moved per brick: 45° = one full brick every brick
+        const j = i - o.ang.len; if (j < 0) return false;
+        const a = angLine[i], b = angLine[j], box = Math.abs(bricks[i].c - bricks[i].o);
+        if (a == null || b == null || !box || Math.atan((a-b)*d/(o.ang.len*box))*180/Math.PI < o.ang.min) return false;
+      }
       if (o.fEma && !(i >= o.slow-1 && (fast[i]-slow[i])*d > 0)) return false;
       if (o.fCloud){
         const j = i - o.cloud.shift; if (j < 0) return false;
@@ -2041,6 +2051,8 @@ const Strat = {
     // price hamesha usi brick ka close (box ke hisaab se)
     const fill = close.slice();
     if (o.real) for (let i=n-2;i>=0;i--) if (bricks[i].t === bricks[i+1].t) fill[i] = fill[i+1];
+    const emaOf = len => { let v = null; return close.map(c => v = v == null ? c : v + (c-v)*2/(len+1)); };
+    const angLine = !o.ang ? null : o.ang.src === 'sma' ? sma : emaOf(o.ang.src === 'slow' ? o.slow || 26 : o.fast || 9);
     const trades = []; let t = null;
     const close_ = (i,price,why) => { t.exit = i; t.exitPrice = price; t.why = why; t.pts = (price - t.price)*t.d; t = null; };
     for (let i=1;i<n;i++){
@@ -2065,7 +2077,7 @@ const Strat = {
   },
   trades(bricks){
     const o = { kLen:Extra.len('stK'), kS:Extra.len('stKs'), dS:Extra.len('stD'), sma:Extra.len('smaLen'),
-      fCloud: false, fCross: Extra.get('fCross') === 'on', fEma: Extra.get('fCross') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
+      fCloud: false, ang: Extra.get('angOn') === 'on' ? { src:Extra.get('angSrc'), len:Extra.len('angLen'), min:Math.max(0, Extra.get('angMin')) } : null, fCross: Extra.get('fCross') === 'on', fEma: Extra.get('fCross') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
       cloud: { conv:ichiP('classic','ichiConv'), base:ichiP('classic','ichiBase'), spanB:ichiP('classic','ichiSpanB'), shift:Math.max(0, ichiP('classic','ichiDisplacement')-1) } };
     const last = bricks[bricks.length-1], key = [state.symbol, state.tf, bricks.length, last && last.t, last && last.c, bricks[0] && bricks[0].t, JSON.stringify(o)].join('|');
     if (this.key !== key){ this.key = key; this.cache = this.run(bricks, o); }
@@ -2161,7 +2173,7 @@ const Strat = {
     const rows = this.money(all);
     const dark = state.theme === 'dark', ink = dark ? '#ffffff' : '#0b0e17';
     const net = rows.balance - rows.start, tone = v => v > 0.004 ? col.up : v < -0.004 ? col.down : ink;
-    const filters = (Extra.get('fCross') === 'on' ? ' · EMA' : '');
+    const filters = (Extra.get('fCross') === 'on' ? ' · EMA' : '') + (Extra.get('angOn') === 'on' ? ' · ' + Extra.get('angMin') + '°' : '');
     const total = rows.win + rows.loss + rows.even, rate = total ? Math.round(rows.win/total*100) : 0;
     const head = 'Lot ' + Extra.get('lot') + ' · Sp $' + rows.spread.toFixed(2) + filters;
     const list = [
