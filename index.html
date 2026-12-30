@@ -585,13 +585,53 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
     <div id="ichiSection"></div>
     <h4 data-gone>Alligator</h4>
     <div id="alliSection" data-gone></div>
+    <h4>EMA Cloud</h4>
+    <div class="row">EMA cloud <select data-x="ecOn"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Fast EMA <input type="number" data-x="ecFast" min="1" max="500" step="1"></div>
+    <div class="row">Slow EMA <input type="number" data-x="ecSlow" min="1" max="500" step="1"></div>
+    <div class="row">Up cloud color <input type="color" data-x="ecUp"></div>
+    <div class="row">Down cloud color <input type="color" data-x="ecDown"></div>
+    <div class="row">Cloud opacity (%) <input type="number" data-x="ecOp" min="0" max="80" step="1"></div>
+    <div class="row">EMA lines <select data-x="ecLines"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Line width <input type="number" data-x="ecW" min="0.5" max="5" step="0.5"></div>
     <h4>Strategy</h4>
-    <div class="row">Flat: kitni bricks tak line na hile <input type="number" data-x="flatN" value="3" min="0" step="1"></div>
-    <div class="row">Sirf cloud ke bahar trade <select data-x="cloudF"><option value="off">Off</option><option value="on">On</option></select></div>
     <div class="row">Starting balance ($) <input type="number" data-x="capital" value="100" min="0" step="1"></div>
     <div class="row">Lot size <input type="number" data-x="lot" value="0.01" min="0" step="0.01"></div>
     <div class="row">Spread ($, 0.01 lot par) <input type="number" data-x="spreadPx" value="0.21" min="0" step="0.01"></div>
 
+    <h4>Strategy: Base line signal</h4>
+    <div class="row">Signal <select data-x="sigBase"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Shape <select data-x="baseSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option></select></div>
+    <div class="row">Buy color <input type="color" data-x="baseBuy"></div>
+    <div class="row">Sell color <input type="color" data-x="baseSell"></div>
+    <div class="row">Size <input type="number" data-x="baseSize" min="3" max="14" step="1"></div>
+    <h4>Strategy: EMA cloud signal</h4>
+    <div class="row">Signal <select data-x="sigEc"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Shape <select data-x="ecSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option></select></div>
+    <div class="row">Buy color <input type="color" data-x="ecBuy"></div>
+    <div class="row">Sell color <input type="color" data-x="ecSell"></div>
+    <div class="row">Size <input type="number" data-x="ecSize" min="3" max="14" step="1"></div>
+    <h4>Strategy: Supertrend signal</h4>
+    <div class="row">Signal <select data-x="sigSt"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Shape <select data-x="stSym"><option value="triangle">▲ Triangle</option><option value="arrow">⬆ Arrow</option><option value="circle">● Circle</option><option value="diamond">◆ Diamond</option><option value="square">■ Square</option></select></div>
+    <div class="row">Buy color <input type="color" data-x="stBuy"></div>
+    <div class="row">Sell color <input type="color" data-x="stSell"></div>
+    <div class="row">Size <input type="number" data-x="stSize" min="3" max="14" step="1"></div>
+    <h4>Strategy: rules and exit</h4>
+    <div class="row">Supertrend rule (SELL mein BUY nahi) <select data-x="stRule"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">EMA cloud direction rule <select data-x="ecRule"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Span cloud rule <select data-x="cloudRule"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Base line flat rule <select data-x="flatRule"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Strategy ON mein Supertrend ke alag markers <select data-x="stMark"><option value="off">Off</option><option value="on">On</option></select></div>
+    <div class="row">Latest signal bounce <select data-x="bounce"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Exit label <select data-x="exLabel"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Exit text size <input type="number" data-x="exSize" min="8" max="18" step="1"></div>
+    <div class="row">Profit color <input type="color" data-x="exUp"></div>
+    <div class="row">Loss color <input type="color" data-x="exDown"></div>
+    <div class="row">Exit cross <select data-x="exCross"><option value="on">On</option><option value="off">Off</option></select></div>
+    <div class="row">Cross color <input type="color" data-x="exCrossColor"></div>
+    <div class="row">Cross size <input type="number" data-x="exCrossSize" min="2" max="10" step="1"></div>
+    <div class="row">Result box <select data-x="resOn"><option value="on">On</option><option value="off">Off</option></select></div>
     <h4>Stochastic</h4>
     <div class="row">%K length <input type="number" data-x="stK" value="14" min="1" max="300" step="1"></div>
     <div class="row">%K smoothing <input type="number" data-x="stKs" value="1" min="1" max="300" step="1"></div>
@@ -1884,7 +1924,7 @@ function buildAlliSection(){
 
 /* ===== Stochastic pane + SMA + Bollinger Bands (calculated on Renko bricks) ===== */
 const Extra = {
-  def: { flatN:3, cloudF:'off', sigMode:'line', angOn:'on', angSrc:'slow', angLen:5, angMin:15, stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
+  def: { stRule:'on', ecRule:'on', sigBase:'on', sigEc:'on', sigSt:'on', cloudRule:'on', flatRule:'on', stMark:'off', bounce:'on', exLabel:'on', exSize:11, exUp:'#34d3b3', exDown:'#d6246e', exCross:'on', exCrossColor:'#131722', exCrossSize:4, resOn:'on', baseSym:'triangle', baseBuy:'#34d3b3', baseSell:'#d6246e', baseSize:6, ecSym:'diamond', ecBuy:'#2962ff', ecSell:'#ff9800', ecSize:6, stSym:'arrow', stBuy:'#00c853', stSell:'#7461ee', stSize:6, ecOn:'on', ecFast:9, ecSlow:21, ecUp:'#089981', ecDown:'#f23645', ecOp:18, ecLines:'on', ecW:1.5, flatN:3, cloudF:'off', sigMode:'line', angOn:'on', angSrc:'slow', angLen:5, angMin:15, stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
   get(k){
     if (k === 'spreadPx'){
       const s = String(state.symbol).toUpperCase(), own = (state.settings.feeBy || {})[s];
@@ -1934,6 +1974,28 @@ const Extra = {
       this.line(ctx, a, b, xToPx, yToPx, dn, this.get('bbColor'), this.get('bbWidth'), this.get('bbStyle'));
       if (this.get('bbMid') === 'on') this.line(ctx, a, b, xToPx, yToPx, band(0), this.get('bbMidColor'), this.get('bbMidWidth'), this.get('bbMidStyle'));
     }
+  },
+  emaCloud(R, series, a, b, xToPx, yToPx){
+    if (this.get('ecOn') !== 'on') return;
+    const ema = len => { const k = 2/(len+1); let v = null; return series.map(x => v = v == null ? x.c : x.c*k + v*(1-k)); };
+    const F = ema(this.len('ecFast')), S = ema(this.len('ecSlow')), c = R.ctx;
+    const up = this.get('ecUp'), dn = this.get('ecDown'), op = this.get('ecOp')/100;
+    c.save(); c.beginPath(); c.rect(0, R.padTop, R.w-R.padRight, R.h-R.padTop-R.padBottom); c.clip();
+    const fill = (x1,f1,s1,x2,f2,s2,bull) => { c.fillStyle = hexRgba(bull ? up : dn, op); c.beginPath();
+      c.moveTo(x1,yToPx(f1)); c.lineTo(x2,yToPx(f2)); c.lineTo(x2,yToPx(s2)); c.lineTo(x1,yToPx(s1)); c.closePath(); c.fill(); };
+    const end = Math.min(b, series.length-1);
+    for (let i=Math.max(1,a);i<=end;i++){
+      const d0 = F[i-1]-S[i-1], d1 = F[i]-S[i], x0 = xToPx(i-1), x1 = xToPx(i);
+      if (d0*d1 < 0){   // cross ke point par rang badlo
+        const r = d0/(d0-d1), xm = x0 + (x1-x0)*r, m = F[i-1] + (F[i]-F[i-1])*r;
+        fill(x0,F[i-1],S[i-1],xm,m,m,d0>0); fill(xm,m,m,x1,F[i],S[i],d1>0);
+      } else fill(x0,F[i-1],S[i-1],x1,F[i],S[i],(d0+d1)>=0);
+    }
+    if (this.get('ecLines') === 'on'){
+      this.line(c, a, end, xToPx, yToPx, i => F[i], up, this.get('ecW'));
+      this.line(c, a, end, xToPx, yToPx, i => S[i], dn, this.get('ecW'));
+    }
+    c.restore();
   },
   visible(){ return !!state.indicators.stochOn; },
   // returns true when the pane was just shown/hidden and the chart has already been redrawn
@@ -2015,35 +2077,46 @@ const Extra = {
 /* ===== Stochastic cross + brick flip strategy (finished Renko bricks only) ===== */
 const Strat = {
   // Conversion / Base cross. No trade, and exit, while either line is flat.
-  run(bricks, o){
+  run(bricks, o, stDir){
     const hi = b => Math.max(b.o,b.c), lo = b => Math.min(b.o,b.c), n = bricks.length;
     const mid = len => bricks.map((_,i) => { if (i < len-1) return null; let h=-Infinity, l=Infinity; for (let j=i-len+1;j<=i;j++){ h=Math.max(h,hi(bricks[j])); l=Math.min(l,lo(bricks[j])); } return (h+l)/2; });
     const T = mid(o.cloud.conv), K = mid(o.cloud.base), B = mid(o.cloud.spanB);
-    const flat = (L,i) => i < o.flat || L[i-o.flat] == null || Math.abs(L[i]-L[i-o.flat]) < 1e-9;
-    const outside = (i,d) => { const j = i - o.cloud.shift; if (j < 0 || B[j] == null || K[j] == null) return false;
-      const a = (T[j]+K[j])/2, c = bricks[i].c; return d > 0 ? c > Math.max(a,B[j]) : c < Math.min(a,B[j]); };
-    const trades = []; let t = null, side = 0, armed = 0;
+    const trades = []; let t = null, side = 0, sig = 0, src = 'base', fresh = false, eSide = 0;
     const end = (i,why) => { t.exit = i; t.exitPrice = bricks[i].c; t.why = why; t.pts = (bricks[i].c - t.price)*t.d; t = null; };
+    const kf = 2/(o.ecFast+1), ks = 2/(o.ecSlow+1); let F = null, S = null;
     for (let i=0;i<n;i++){
-      if (K[i] == null || T[i] == null) continue;
-      const now = T[i] > K[i] ? 1 : T[i] < K[i] ? -1 : 0;
-      if (now && now !== side){ if (side) armed = now; side = now; }
-      const stuck = flat(T,i) || flat(K,i);
-      if (t && now === -t.d) end(i, 'FLIP');
-      else if (t && stuck) end(i, 'FLAT');
-      // a cross waits until both lines are moving, and is used only once
-      if (!t && armed && now === armed && !stuck && (!o.cf || outside(i,armed))){
-        t = { d:armed, entry:i, price:bricks[i].c }; trades.push(t); armed = 0;
+      const c = bricks[i].c; F = F == null ? c : c*kf + F*(1-kf); S = S == null ? c : c*ks + S*(1-ks);
+      const trend = stDir[i] == null ? 0 : stDir[i] === 1 ? 1 : -1;   // Supertrend ki direction
+      const emit = (d, from) => { if (o.stRule && d !== trend) return; sig = d; src = from; fresh = true; };
+      const now = T[i] == null || K[i] == null ? 0 : T[i] > K[i] ? 1 : T[i] < K[i] ? -1 : 0;
+      if (now && now !== side){ if (side && o.sigBase) emit(now, 'base'); side = now; }
+      const eNow = F > S ? 1 : F < S ? -1 : 0;
+      if (eNow && eNow !== eSide){ if (eSide && o.sigEc && i >= o.ecSlow) emit(eNow, 'ec'); eSide = eNow; }
+      if (i > 0 && stDir[i-1] != null && stDir[i] !== stDir[i-1]){
+        if (o.sigSt) emit(trend, 'st');
+        else if (o.stRule){ sig = 0; if (o.sigBase && side === trend) emit(trend, 'base'); else if (o.sigEc && eSide === trend) emit(trend, 'ec'); }
+      }
+      if (i < 1 || K[i] == null || K[i-1] == null) continue;
+      const move = Math.abs(K[i]-K[i-1]) < 1e-9 ? 0 : K[i] > K[i-1] ? 1 : -1;   // 0 = base line flat
+      if (t && o.stRule && trend === -t.d) end(i, 'ST');
+      else if (t && sig === -t.d) end(i, 'FLIP');
+      else if (t && o.flatRule && !move) end(i, 'FLAT');
+      // flat rule ON: base line signal ki taraf chale tab entry (dobara bhi); OFF: har signal ek baar
+      if (!t && sig && (o.flatRule ? move === sig : fresh) && (!o.stRule || sig === trend) && (!o.ecRule || eNow === sig) && (!o.cloudRule || cloudOk(bricks, i, sig))){
+        t = { d:sig, src, entry:i, price:c }; trades.push(t); fresh = false;
       }
     }
     return trades;
   },
   trades(bricks){
-    const o = { flat:Extra.len('flatN'), cf:Extra.get('cloudF') === 'on', kLen:Extra.len('stK'), kS:Extra.len('stKs'), dS:Extra.len('stD'), sma:Extra.len('smaLen'),
+    const o = { flat:Extra.len('flatN'), cf:true, kLen:Extra.len('stK'), kS:Extra.len('stKs'), dS:Extra.len('stD'), sma:Extra.len('smaLen'),
       fCloud: false, line: Extra.get('sigMode') === 'line' ? { src:Extra.get('angSrc'), len:Extra.len('angLen'), min:Math.max(0, Extra.get('angMin')) } : null, ang: Extra.get('angOn') === 'on' ? { src:Extra.get('angSrc'), len:Extra.len('angLen'), min:Math.max(0, Extra.get('angMin')) } : null, fCross: Extra.get('fCross') === 'on', fEma: Extra.get('fCross') === 'on', fast: Extra.len('fEmaFast'), slow: Extra.len('fEmaSlow'),
       cloud: { conv:ichiP('classic','ichiConv'), base:ichiP('classic','ichiBase'), spanB:ichiP('classic','ichiSpanB'), shift:Math.max(0, ichiP('classic','ichiDisplacement')-1) } };
+    for (const k of ['sigBase','sigEc','sigSt','cloudRule','flatRule','stRule','ecRule']) o[k] = Extra.get(k) === 'on';
+    o.ecFast = Extra.len('ecFast'); o.ecSlow = Extra.len('ecSlow'); o.stCfg = [state.settings.stPeriod, state.settings.stMult, state.settings.stSource];
     const last = bricks[bricks.length-1], key = [state.symbol, state.tf, bricks.length, last && last.t, last && last.c, bricks[0] && bricks[0].t, JSON.stringify(o)].join('|');
-    if (this.key !== key){ this.key = key; this.cache = this.run(bricks, o); }
+    if (this.key !== key){ this.key = key; const synth = bricks.map(b => ({ h:hiOf(b), l:loOf(b), c:b.c }));
+      this.cache = this.run(bricks, o, synth.length ? Indicators.supertrendCore(synth, ...o.stCfg).dir : []); }
     return this.cache;
   },
   // 1 lot: gold 100 oz, silver 5000 oz, crypto 1 coin (usual MT5 values)
@@ -2082,27 +2155,25 @@ const Strat = {
       const br = bricks[i], w = Math.max(4, Math.abs(xToPx(i+1) - xToPx(i)) * 0.96), top = yToPx(Math.max(br.o,br.c));
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(xToPx(i) - w/2 - pad, top - pad, w + pad*2, yToPx(Math.min(br.o,br.c)) - top + pad*2);
     };
-    // entry signal: sirf triangle ya arrow (d=1 buy, niche; d=-1 sell, upar)
-    const mark = (i, price, d, color, live) => {
-      const x = xToPx(i), y = yToPx(price) + d*11, tip = y - d*7 + (pulse && live ? d*hop() : 0);   // apni brick ke paas
-      boxes.push({ x, y:y + d*4, w:18 });
-      ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, tip);
-      if (Extra.get('stratSym') === 'arrow'){
-        for (const [dx,dy] of [[6,7],[2,7],[2,14],[-2,14],[-2,7],[-6,7]]) ctx.lineTo(x+dx, tip+d*dy);
-      } else { ctx.lineTo(x+6, tip+d*11); ctx.lineTo(x-6, tip+d*11); }
-      ctx.closePath(); ctx.fill();
+    // entry signal: har source ka apna shape, colour, size (d=1 buy, niche; d=-1 sell, upar)
+    const mark = (t, price, live) => {
+      const k = t.src, sz = Extra.get(k+'Size'), x = xToPx(t.entry);
+      const y = yToPx(price) + t.d*(sz+5) + (pulse && live ? t.d*hop() : 0);
+      boxes.push({ x, y, w:sz*3 });
+      Render._signalShape(ctx, Extra.get(k+'Sym'), x, y, sz, t.d > 0, Extra.get(k + (t.d > 0 ? 'Buy' : 'Sell')));
       if (pulse && live) SigFX.kick();
     };
     // sirf sabse aakhri entry aur aakhri exit bounce karte hain
-    const pulse = SigFX.on() && SigFX.pulseOn(), lastTrade = all[all.length-1], lastExit = [...all].reverse().find(t => t.exit != null);
+    const pulse = Extra.get('bounce') === 'on' && SigFX.on() && SigFX.pulseOn(), lastTrade = all[all.length-1], lastExit = [...all].reverse().find(t => t.exit != null);
     const hop = () => Math.abs(Math.sin(performance.now()/260))*9;
     const cross = (i, live) => {
       const br = bricks[i], x = xToPx(i), anim = pulse && live;
       const y = (yToPx(br.o) + yToPx(br.c))/2 - (anim ? hop() : 0);
       ctx.lineCap = 'round';
-      for (const [c,w] of [['#fff',4],['#131722',2]]){
+      const r = Extra.get('exCrossSize');
+      for (const [c,w] of [['#fff',4],[Extra.get('exCrossColor'),2]]){
         ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
-        ctx.moveTo(x-4,y-4); ctx.lineTo(x+4,y+4); ctx.moveTo(x+4,y-4); ctx.lineTo(x-4,y+4); ctx.stroke();
+        ctx.moveTo(x-r,y-r); ctx.lineTo(x+r,y+r); ctx.moveTo(x+r,y-r); ctx.lineTo(x-r,y+r); ctx.stroke();
       }
       ctx.lineCap = 'butt';
       if (anim) SigFX.kick();
@@ -2110,13 +2181,13 @@ const Strat = {
     // exit: patla text, F / SL / SM + amount bina +/-, profit green, loss red
     const exitLabel = (i, price, d, t) => {
       const v = t.pts * Extra.get('lot') * Strat.contract() - (Extra.get('spreadPx') * Extra.get('lot') / 0.01);
-      const text = ({ FLIP:'F', FLAT:'X' })[t.why] + (v < -0.004 ? ' -$' : ' +$') + Math.abs(v).toFixed(2);
-      ctx.font = '300 11px sans-serif';
+      const text = ({ FLIP:'F', FLAT:'X', ST:'S' })[t.why] + (v < -0.004 ? ' -$' : ' +$') + Math.abs(v).toFixed(2);
+      ctx.font = '300 ' + Extra.get('exSize') + 'px sans-serif';
       const x = xToPx(i), gap = all.some(n => n.entry === i) ? 26 : 0;   // usi brick par signal ho to label uske aage
       const y = place(x, yPrice(price, d*gap), d, ctx.measureText(text).width + 8);
-      ctx.fillStyle = v > 0.004 ? col.up : v < -0.004 ? col.down : '#8a90a6';
+      ctx.fillStyle = v > 0.004 ? Extra.get('exUp') : v < -0.004 ? Extra.get('exDown') : '#8a90a6';
       const tw = ctx.measureText(text).width;
-      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.7; ctx.strokeRect(x - tw/2 - 4, y - 7, tw + 8, 14);
+      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.7; const hh = Extra.get('exSize')/2 + 2; ctx.strokeRect(x - tw/2 - 4, y - hh, tw + 8, hh*2);
       ctx.fillText(text, x, y);
       ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, yToPx(price) + d*gap); ctx.lineTo(x, y - d*7); ctx.stroke();
       ctx.font = 'bold 10px sans-serif';
@@ -2125,18 +2196,19 @@ const Strat = {
     for (const t of all){
       if (t.entry < a || t.entry > b) continue;
       const e = bricks[t.entry];
-      mark(t.entry, t.d > 0 ? Math.min(e.o,e.c) : Math.max(e.o,e.c), t.d, t.d > 0 ? col.up : col.down, t === lastTrade);
+      mark(t, t.d > 0 ? Math.min(e.o,e.c) : Math.max(e.o,e.c), t === lastTrade);
     }
     for (const t of all){
       const end = t.exit == null ? bricks.length-1 : t.exit;
       if (end < a || t.entry > b) continue;
       const e = bricks[t.entry];
-      if (t.exit != null){ const x = bricks[t.exit]; exitLabel(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, t); cross(t.exit, t === lastExit); }
+      if (t.exit != null){ const x = bricks[t.exit]; if (Extra.get('exLabel') === 'on') exitLabel(t.exit, t.d > 0 ? Math.max(x.o,x.c) : Math.min(x.o,x.c), -t.d, t); if (Extra.get('exCross') === 'on') cross(t.exit, t === lastExit); }
     }
+    if (Extra.get('resOn') !== 'on'){ this.box = null; ctx.restore(); return; }
     const rows = this.money(all);
     const dark = state.theme === 'dark', ink = dark ? '#ffffff' : '#0b0e17';
     const net = rows.balance - rows.start, tone = v => v > 0.004 ? col.up : v < -0.004 ? col.down : ink;
-    const filters = Extra.get('cloudF') === 'on' ? ' · Cloud' : ' · TK';
+    const filters = Extra.get('cloudRule') === 'on' ? ' · Cloud' : '';
     const total = rows.win + rows.loss + rows.even, rate = total ? Math.round(rows.win/total*100) : 0;
     const head = 'Lot ' + Extra.get('lot') + ' · Sp $' + rows.spread.toFixed(2) + filters;
     const list = [
@@ -2148,35 +2220,6 @@ const Strat = {
       ['Net · Win ' + rate + '%', this.usd(net), tone(net)],
     ];
     if (rows.blown) list.push(['Balance khatam', '', col.down]);
-    // live angle of the chosen line, from the line's own values (zoom does not change it)
-    const nb = bricks.length, al = Extra.len('angLen');
-    if (false && nb > al){
-      const src = Extra.get('angSrc'), len = src === 'sma' ? Extra.len('smaLen') : Extra.len(src === 'slow' ? 'fEmaSlow' : 'fEmaFast');
-      let v = null;
-      const line = bricks.map((q,i) => {
-        if (src === 'sma'){ if (i < len-1) return null; let t = 0; for (let j=i-len+1;j<=i;j++) t += bricks[j].c; return t/len; }
-        return v = v == null ? q.c : v + (q.c-v)*2/(len+1);
-      });
-      const q = bricks[nb-1], box = Math.abs(q.c-q.o), x = line[nb-1], y = line[nb-1-al];
-      if (box && x != null && y != null){
-        const deg = Math.atan((x-y)/(al*box))*180/Math.PI;
-        list.push([(src === 'sma' ? 'SMA ' : 'EMA ') + len + ' angle', (deg >= 0 ? '+' : '') + deg.toFixed(0) + '°', Math.abs(deg) < Extra.get('angMin') ? ink : deg > 0 ? col.up : col.down]);
-      }
-    }
-    if (Extra.get('angOn') === 'on'){
-      const src = Extra.get('angSrc'), len = Extra.len('angLen'), last = bricks.length-1;
-      const box = last >= 0 ? Math.abs(bricks[last].c - bricks[last].o) : 0;
-      const n = src === 'sma' ? Extra.len('smaLen') : Extra.len(src === 'slow' ? 'fEmaSlow' : 'fEmaFast');
-      const vals = []; let v = null;
-      bricks.forEach((x,i) => {
-        if (src === 'sma'){ let t = 0; if (i >= n-1) for (let j=i-n+1;j<=i;j++) t += bricks[j].c; vals.push(i >= n-1 ? t/n : null); }
-        else vals.push(v = v == null ? x.c : v + (x.c-v)*2/(n+1));
-      });
-      if (box && last-len >= 0 && vals[last-len] != null){
-        const deg = Math.round(Math.atan((vals[last]-vals[last-len])/(len*box))*180/Math.PI), min = Extra.get('angMin');
-        list.push(['Angle abhi', (deg > 0 ? '+' : '') + deg + '°', deg >= min ? col.up : -deg >= min ? col.down : ink]);
-      }
-    }
     const F = w => ctx.font = w + ' 8px system-ui, -apple-system, Roboto, sans-serif';
     F(700);
     const boxW = Math.ceil(Math.max(108, ctx.measureText(head).width + 12, ...list.map(r => ctx.measureText(r[0] + r[1]).width + 22)));
@@ -2631,6 +2674,16 @@ const SigFX = {
   }
 };
 
+// Cloud rule: BUY sirf Span cloud ke upar, SELL sirf niche; cloud ke andar koi signal nahi
+function cloudOk(bars, i, d){
+  const j = i - Math.max(0, ichiP('classic','ichiDisplacement') - 1);
+  const mid = len => { if (j < len-1) return null; let h=-Infinity, l=Infinity; for (let k=j-len+1;k<=j;k++){ h=Math.max(h,hiOf(bars[k])); l=Math.min(l,loOf(bars[k])); } return (h+l)/2; };
+  const T = mid(ichiP('classic','ichiConv')), K = mid(ichiP('classic','ichiBase')), B = mid(ichiP('classic','ichiSpanB'));
+  if (T == null || K == null || B == null || !bars[i]) return false;
+  const A = (T+K)/2, c = bars[i].c;
+  return d > 0 ? c > Math.max(A,B) : c < Math.min(A,B);
+}
+
 // every other indicator and the strategy stay off, even if an old preset turns them on
 function onlyIchimoku(){
   const ind = state.indicators;
@@ -3066,6 +3119,7 @@ const Render = {
       if (state.indicators.reversalZones) Overlays.drawReversalZones(ctx, startIdx, endIdx, xToPx, yToPx);
     }
 
+    Extra.emaCloud(this, series, startIdx, endIdx, xToPx, yToPx);
     Extra.draw(this, series, startIdx, endIdx, xToPx, yToPx);
     if (state.indicators.stratOn) Strat.draw(this, series, startIdx, endIdx, xToPx, yToPx);
 
@@ -3934,7 +3988,7 @@ const Overlays = {
     const { line, dir } = Indicators.supertrend;
     const candles = state.candles;
     let liveIdx = -1; // most recent Supertrend flip
-    if (SigFX.on()){ for (let k=Math.min(dir.length, candles.length)-1; k>=1; k--){ if (dir[k]!==dir[k-1]){ liveIdx = k; break; } } }
+    if (SigFX.on()){ for (let k=Math.min(dir.length, candles.length)-1; k>=1; k--){ if (dir[k]!==dir[k-1] && cloudOk(candles, k, dir[k]===1 ? 1 : -1)){ liveIdx = k; break; } } }
     ctx.lineWidth=1.8;
     let prevX=null, prevY=null;
     for (let i=startIdx;i<=endIdx;i++){
@@ -3946,7 +4000,7 @@ const Overlays = {
       }
       prevX=x; prevY=y;
       // Buy/Sell label at each flip, with a small triangle marker
-      if (i>0 && dir[i]!==dir[i-1] && candles[i]){
+      if ((!state.indicators.stratOn || Extra.get('stMark') === 'on') && i>0 && dir[i]!==dir[i-1] && candles[i] && cloudOk(candles, i, dir[i]===1 ? 1 : -1)){
         const bull = dir[i]===1;
         const color = bull ? stCol().up : stCol().down;
         const my = bull ? yToPx(candles[i].l)+12+4*((state.settings.stSigSize||1.1)-1)*2 : yToPx(candles[i].h)-12-4*((state.settings.stSigSize||1.1)-1)*2;
@@ -3959,7 +4013,7 @@ const Overlays = {
     // the bricks themselves — absolute index i lines up directly, no time-mapping needed.
     const { line, dir } = Indicators.supertrendRenko;
     let liveIdx = -1; // most recent Supertrend flip
-    if (SigFX.on()){ for (let k=Math.min(dir.length, state.classicRenkoBricks.length)-1; k>=1; k--){ if (dir[k]!=null && dir[k-1]!=null && dir[k]!==dir[k-1]){ liveIdx = k; break; } } }
+    if (SigFX.on()){ for (let k=Math.min(dir.length, state.classicRenkoBricks.length)-1; k>=1; k--){ if (dir[k]!=null && dir[k-1]!=null && dir[k]!==dir[k-1] && cloudOk(state.classicRenkoBricks, k, dir[k]===1 ? 1 : -1)){ liveIdx = k; break; } } }
     applyLineStyle(ctx, state.settings.stLineWidth, state.settings.stLineStyle);
     let prevX=null, prevY=null;
     for (let i=startIdx;i<=endIdx;i++){
@@ -3971,7 +4025,7 @@ const Overlays = {
         ctx.beginPath(); ctx.moveTo(prevX,prevY); ctx.lineTo(x,y); ctx.stroke();
       }
       prevX=x; prevY=y;
-      if (i>0 && dir[i]!==dir[i-1] && b){
+      if ((!state.indicators.stratOn || Extra.get('stMark') === 'on') && i>0 && dir[i]!==dir[i-1] && b && cloudOk(state.classicRenkoBricks, i, dir[i]===1 ? 1 : -1)){
         const bull = dir[i]===1;
         const color = bull ? stCol().up : stCol().down;
         const my = bull ? yToPx(Math.min(b.o,b.c))+12+4*((state.settings.stSigSize||1.1)-1)*2 : yToPx(Math.max(b.o,b.c))-12-4*((state.settings.stSigSize||1.1)-1)*2;
@@ -5165,7 +5219,7 @@ const Alerts = {
       for (const t of Strat.trades(bricks)){
         if (t.exit != null && t.exit >= n-3 && t.why !== 'FLIP' && !(t.why === 'SMA' && this.cfg.smaFlip)){
           const x = bricks[t.exit];
-          found.push({ key:`sx|${x.t}|${x.c}|${t.d}`, title:`Exit ${t.d > 0 ? 'BUY' : 'SELL'} · ${t.why === 'FLAT' ? 'Line flat' : 'Ulta cross'}`, body:`${displaySymbol(state.symbol)} @ ${this.fmtP(t.exitPrice)}` });
+          found.push({ key:`sx|${x.t}|${x.c}|${t.d}`, title:`Exit ${t.d > 0 ? 'BUY' : 'SELL'} · ${t.why === 'FLAT' ? 'Line flat' : t.why === 'ST' ? 'Supertrend palta' : 'Ulta cross'}`, body:`${displaySymbol(state.symbol)} @ ${this.fmtP(t.exitPrice)}` });
         }
         if (t.entry < n-3) continue;
         const b = bricks[t.entry];
