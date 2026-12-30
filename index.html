@@ -1889,7 +1889,7 @@ function buildAlliSection(){
 
 /* ===== Stochastic pane + SMA + Bollinger Bands (calculated on Renko bricks) ===== */
 const Extra = {
-  def: { angOn:'on', angSrc:'ema', angLen:3, angMin:20, stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
+  def: { angOn:'on', angSrc:'slow', angLen:5, angMin:15, stratSym:'triangle', stK:14, stKs:1, stD:3, smaLen:7, bbLen:5, bbMult:2, xSrc:'price', bbMid:'on', bbColor:'#9ca3af', bbWidth:1.3, bbStyle:'solid', bbMidColor:'#f97316', bbMidWidth:1.3, bbMidStyle:'solid', bbFill:'#94a3b8', bbFillOp:12, slBricks:3, spreadPx:0, capital:100, lot:0.01, contract:100, fCloud:'off', fEma:'off',  fEmaFast:9, fEmaSlow:26, smaColor:'#a855f7', smaWidth:1.3, smaStyle:'solid' },
   get(k){
     if (k === 'spreadPx'){
       const s = String(state.symbol).toUpperCase(), own = (state.settings.feeBy || {})[s];
@@ -2185,6 +2185,35 @@ const Strat = {
       ['Net · Win ' + rate + '%', this.usd(net), tone(net)],
     ];
     if (rows.blown) list.push(['Balance khatam', '', col.down]);
+    // live angle of the chosen line, from the line's own values (zoom does not change it)
+    const nb = bricks.length, al = Extra.len('angLen');
+    if (Extra.get('angOn') === 'on' && nb > al){
+      const src = Extra.get('angSrc'), len = src === 'sma' ? Extra.len('smaLen') : Extra.len(src === 'slow' ? 'fEmaSlow' : 'fEmaFast');
+      let v = null;
+      const line = bricks.map((q,i) => {
+        if (src === 'sma'){ if (i < len-1) return null; let t = 0; for (let j=i-len+1;j<=i;j++) t += bricks[j].c; return t/len; }
+        return v = v == null ? q.c : v + (q.c-v)*2/(len+1);
+      });
+      const q = bricks[nb-1], box = Math.abs(q.c-q.o), x = line[nb-1], y = line[nb-1-al];
+      if (box && x != null && y != null){
+        const deg = Math.atan((x-y)/(al*box))*180/Math.PI;
+        list.push([(src === 'sma' ? 'SMA ' : 'EMA ') + len + ' angle', (deg >= 0 ? '+' : '') + deg.toFixed(0) + '°', Math.abs(deg) < Extra.get('angMin') ? ink : deg > 0 ? col.up : col.down]);
+      }
+    }
+    if (Extra.get('angOn') === 'on'){
+      const src = Extra.get('angSrc'), len = Extra.len('angLen'), last = bricks.length-1;
+      const box = last >= 0 ? Math.abs(bricks[last].c - bricks[last].o) : 0;
+      const n = src === 'sma' ? Extra.len('smaLen') : Extra.len(src === 'slow' ? 'fEmaSlow' : 'fEmaFast');
+      const vals = []; let v = null;
+      bricks.forEach((x,i) => {
+        if (src === 'sma'){ let t = 0; if (i >= n-1) for (let j=i-n+1;j<=i;j++) t += bricks[j].c; vals.push(i >= n-1 ? t/n : null); }
+        else vals.push(v = v == null ? x.c : v + (x.c-v)*2/(n+1));
+      });
+      if (box && last-len >= 0 && vals[last-len] != null){
+        const deg = Math.round(Math.atan((vals[last]-vals[last-len])/(len*box))*180/Math.PI), min = Extra.get('angMin');
+        list.push(['Angle abhi', (deg > 0 ? '+' : '') + deg + '°', deg >= min ? col.up : -deg >= min ? col.down : ink]);
+      }
+    }
     const F = w => ctx.font = w + ' 8px system-ui, -apple-system, Roboto, sans-serif';
     F(700);
     const boxW = Math.ceil(Math.max(108, ctx.measureText(head).width + 12, ...list.map(r => ctx.measureText(r[0] + r[1]).width + 22)));
@@ -5590,6 +5619,7 @@ window.addEventListener('DOMContentLoaded', async ()=>{
   if (!state.settings.mig3){ state.settings.mig3 = true; state.settings.fCross = 'on'; state.settings.fEma = 'on'; saveLayout(); }
   if (!state.settings.mig4){ state.settings.mig4 = true; state.indicators.stochOn = true; document.getElementById('btnSTOCH').classList.add('active'); saveLayout(); }
   if (!state.settings.mig5){ state.settings.mig5 = true; state.indicators.supertrend = true; document.getElementById('btnST').classList.add('active'); saveLayout(); Indicators.recompute && Indicators.recompute(); }
+  if (!state.settings.mig6){ state.settings.mig6 = true; Object.assign(state.settings, { angSrc:'slow', angLen:5, angMin:15 }); saveLayout(); }
   Extra.bind();
   // show the current symbol's spread whenever something is tapped (settings may be opened after a symbol change)
   document.addEventListener('click', () => { const el = document.querySelector('[data-x="spreadPx"]'); if (el && el !== document.activeElement) el.value = Extra.get('spreadPx'); });
