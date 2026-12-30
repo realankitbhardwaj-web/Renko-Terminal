@@ -897,20 +897,27 @@ async function fetchTicks(displaySymbol, onProgress){
   const add = list => list.forEach(d => map.set(d.a, d));
   const first = await page(); add(first);
   if (!first.length) return [];
-  if (onProgress) onProgress(bars());
   const oldest = first[0].a;
   // up to 60,000 trades, ten requests at a time; stops early if Binance refuses or runs out
-  for (let n=1; n<60; n+=10){
-    const res = await Promise.all(Array.from({ length:10 }, (_,k) => oldest - (n+k)*1000).filter(f => f >= 0).map(f => page(f).catch(() => null)));
+  for (let n=1; n<30; n+=5){
+    const res = await Promise.all(Array.from({ length:5 }, (_,k) => oldest - (n+k)*1000).filter(f => f >= 0).map(f => page(f).catch(() => null)));
     res.forEach(r => r && add(r));
-    if (res.length < 10 || res.some(r => !r)) break;
+    if (res.length < 5 || res.some(r => !r)) break;
   }
   return bars();
 }
 
 async function fetchHistorical(displaySymbol, targetTf, onProgress){
   if (targetTf === 'Tick'){
-    try{ return { candles: await fetchTicks(displaySymbol, onProgress), baseInterval:'1s' }; }
+    // long history from 1-minute candles first (so the chart is full), then real trades for the recent part
+    try{
+      const [old, ticks] = await Promise.all([
+        fetchHistorical(displaySymbol, '1m', onProgress).catch(() => ({ candles: [] })),
+        fetchTicks(displaySymbol).catch(() => []) ]);
+      if (!ticks.length) setStatus(false, 'Tick data nahi aaya, sirf 1m history');
+      const from = ticks.length ? ticks[0].t : Infinity;
+      return { candles: (old.candles || []).filter(c => c.t + 60000 <= from).concat(ticks), baseInterval:'1s' };
+    }
     catch(e){ console.error('tick history failed', e); setStatus(false, 'Tick history nahi aayi: ' + e.message); return { candles: [], baseInterval:'1s' }; }
   }
   const symbol = apiSymbol(displaySymbol);
