@@ -497,7 +497,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
   <div id="drawerBackdrop"></div>
   <div id="settingsDrawer">
     <button id="closeSettings">✕</button>
-    <h3>Settings (v25)</h3>
+    <h3>Settings (v27)</h3>
     <input id="setSearch" type="search" placeholder="Search settings…" autocomplete="off">
     <div id="presetBox"><select id="presetSel"></select><button class="chip-btn" id="presetLoad">Load</button><button class="chip-btn" id="presetSave">Save…</button><button class="chip-btn" id="presetDel" title="Delete preset">🗑</button></div>
 
@@ -6047,16 +6047,21 @@ const AVI = {
       if (o.entries && r.sig[n]) tag(x, r.sig[n] === 1 ? Y(bar.l)+10 : Y(bar.h)-10, r.sig[n] === 1 ? '◆B' : '◆S', r.sig[n] === 1 ? o.buyCol : o.sellCol);
       if (o.maCross && r.hi[m] != null){ const now = r.hi[n]-r.lo[n], was = r.hi[m]-r.lo[m]; if (now*was < 0) tag(x, Y(r.hi[n])-14, now > 0 ? '▲MA+' : '▼MA-', now > 0 ? o.crossBull : o.crossBear); }
     }
-    if (o.rr && r.trades.length){
-      const xOf = n => { for (let i=a;i<=b;i++) if (at(i) >= n) return X(i); return null; };
-      const list = r.trades.slice(-(1 + +o.history));
-      list.forEach((t,k) => {
-        const now = k === list.length-1, x1 = xOf(t.i), x2 = now ? right : xOf(list[k+1].i);
-        if (x2 == null || (x1 == null && !now)) return;
-        [[t.e,o.rrEntryCol,(t.side === 1 ? 'BULL' : 'BEAR')+' Entry'],[t.st,o.rrSlCol,'SL'],...t.t.map((v,q) => [v,o.rrTCol,'T'+(q+1)])].forEach(([v,col,name], q) => {
-          if (q > 1 && o.rrStyle !== 'solid') g.setLineDash(o.rrStyle === 'dotted' ? [2,3] : [5,4]); seg(x1 ?? 0, Y(v), x2, Y(v), col, q < 2 ? o.rrW : Math.max(1, o.rrW-1)); g.setLineDash([]);
-          if (now || o.pastText){ g.font = '10px sans-serif'; const txt = name+' '+v.toFixed(2), w = g.measureText(txt).width+6; g.fillStyle = col; const lx = (now ? right-o.rrOffset+6 : x2)-w; g.fillRect(lx, Y(v)-7, w, 14); g.fillStyle = '#fff'; g.fillText(txt, lx+3, Y(v)+3); }
-        });
+    // latest signal only: short fixed lines at the right edge, labels never overlap
+    const t = r.trades[r.trades.length-1];
+    // visible whenever the newest brick/candle is on screen (signal may be newer than the last brick)
+    const seen = !!t && b >= (state.chartType === 'renko' ? state.classicRenkoBricks.length : bars.length) - 2;
+    if (o.rr && seen){
+      const levels = [[t.e,o.rrEntryCol,(t.side === 1 ? 'BULL' : 'BEAR')+' Entry',true],[t.st,o.rrSlCol,'SL',true],...t.t.map((v,q) => [v,o.rrTCol,'T'+(q+1),false])]
+        .map(([v,col,name,major]) => ({ v, col, major, txt:name+' '+v.toFixed(2), y:Y(v) })).sort((p,q) => p.y-q.y);
+      g.font = '10px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      let prev = -Infinity;
+      levels.forEach(l => {
+        const ly = Math.max(l.y, prev+15); prev = ly;
+        const w = g.measureText(l.txt).width+8, lx = right-w;
+        if (!l.major && o.rrStyle !== 'solid') g.setLineDash(o.rrStyle === 'dotted' ? [2,3] : [5,4]);
+        seg(lx-50, l.y, lx, ly, l.col, l.major ? o.rrW : Math.max(1, o.rrW-1)); g.setLineDash([]);
+        g.fillStyle = l.col; g.fillRect(lx, ly-7, w, 14); g.fillStyle = '#fff'; g.fillText(l.txt, lx+4, ly);
       });
     }
     g.restore();
@@ -6075,7 +6080,7 @@ const AVI = {
   const dr = document.getElementById('settingsDrawer');
   if (!dr.querySelector('.sec')) return setTimeout(build, 200);
   dr.querySelectorAll('.sec').forEach(x => { const h = x.querySelector('.secHead'); if (h && /Supertrend|EMA|Ichimoku/i.test(h.textContent)) x.style.setProperty('display','none','important'); });
-  const groups = [["Engine", {"market": "Market", "brickLen": "Brick ATR length (0 = auto)", "factor": "SuperTrend factor (0 = auto)", "stLen": "SuperTrend length (0 = auto)", "preview": "Live bar preview"}], ["SuperTrend line & cloud", {"line": "Show line", "up": "Line bull", "down": "Line bear", "warm": "Warm-up color", "width": "Line thickness", "style": "Line style", "cloud": "Show cloud", "cloudUp": "Cloud bull", "cloudDn": "Cloud bear", "cloudA": "Cloud transparency"}], ["Zones, bubbles, levels", {"zones": "BULL/BEAR background", "zoneUp": "Bull zone", "zoneDn": "Bear zone", "zoneA": "Zone transparency", "tags": "Flip bubbles", "bullBub": "BULL bubble", "bullTxt": "BULL text", "bearBub": "BEAR bubble", "bearTxt": "BEAR text", "tagSize": "Bubble text size", "levels": "Next-brick thresholds", "lvlColor": "Threshold color"}], ["SMA band", {"mas": "Show both lines", "maTF": "Timeframe (minutes)", "maLen": "SMA length", "maW": "Line thickness", "dynamic": "Dynamic colors", "m1": "High line static", "m2": "Low line static", "band": "Trend band", "maBull": "Bull color", "maBear": "Bear color", "maNeut": "Neutral color", "bandA": "Band transparency", "maBg": "Trend background", "bgBull": "Bull background", "bgBear": "Bear background", "bgA": "Background transparency", "maBars": "Color bars by trend", "barBull": "Bull bars", "barBear": "Bear bars", "hold": "Hold trend inside band"}], ["Signals", {"entries": "Trend entry B/S", "buyCol": "B color", "sellCol": "S color", "maCross": "MA crossover signals", "crossBull": "MA+ color", "crossBear": "MA- color"}], ["Targets and stop-loss", {"rr": "Show levels", "rrMode": "Stop basis", "rrBricks": "Stop distance in bricks", "t1": "Target 1 (R)", "t2": "Target 2 (R)", "t3": "Target 3 (R)", "history": "Previous signals to keep", "pastText": "Labels on previous signals", "rrEntryCol": "Entry color", "rrSlCol": "SL color", "rrTCol": "Target color", "rrW": "Line thickness", "rrStyle": "Target line style", "rrOffset": "Label offset"}], ["Candles and bricks", {"candles": "Show candles", "cUp": "Candle up", "cDn": "Candle down", "boxes": "Show brick boxes", "boxUp": "Brick up", "boxDn": "Brick down", "boxA": "Brick transparency", "forming": "Forming brick", "priceLine": "Live price line", "priceCol": "Price color", "grid": "Price scale and grid"}]];
+  const groups = [["Engine", {"market": "Market", "brickLen": "Brick ATR length (0 = auto)", "factor": "SuperTrend factor (0 = auto)", "stLen": "SuperTrend length (0 = auto)", "preview": "Live bar preview"}], ["SuperTrend line & cloud", {"line": "Show line", "up": "Line bull", "down": "Line bear", "warm": "Warm-up color", "width": "Line thickness", "style": "Line style", "cloud": "Show cloud", "cloudUp": "Cloud bull", "cloudDn": "Cloud bear", "cloudA": "Cloud transparency"}], ["Zones, bubbles, levels", {"zones": "BULL/BEAR background", "zoneUp": "Bull zone", "zoneDn": "Bear zone", "zoneA": "Zone transparency", "tags": "Flip bubbles", "bullBub": "BULL bubble", "bullTxt": "BULL text", "bearBub": "BEAR bubble", "bearTxt": "BEAR text", "tagSize": "Bubble text size", "levels": "Next-brick thresholds", "lvlColor": "Threshold color"}], ["SMA band", {"mas": "Show both lines", "maTF": "Timeframe (minutes)", "maLen": "SMA length", "maW": "Line thickness", "dynamic": "Dynamic colors", "m1": "High line static", "m2": "Low line static", "band": "Trend band", "maBull": "Bull color", "maBear": "Bear color", "maNeut": "Neutral color", "bandA": "Band transparency", "maBg": "Trend background", "bgBull": "Bull background", "bgBear": "Bear background", "bgA": "Background transparency", "maBars": "Color bars by trend", "barBull": "Bull bars", "barBear": "Bear bars", "hold": "Hold trend inside band"}], ["Signals", {"entries": "Trend entry B/S", "buyCol": "B color", "sellCol": "S color", "maCross": "MA crossover signals", "crossBull": "MA+ color", "crossBear": "MA- color"}], ["Targets and stop-loss", {"rr": "Show levels", "rrMode": "Stop basis", "rrBricks": "Stop distance in bricks", "t1": "Target 1 (R)", "t2": "Target 2 (R)", "t3": "Target 3 (R)", "rrEntryCol": "Entry color", "rrSlCol": "SL color", "rrTCol": "Target color", "rrW": "Line thickness", "rrStyle": "Target line style"}], ["Candles and bricks", {"candles": "Show candles", "cUp": "Candle up", "cDn": "Candle down", "boxes": "Show brick boxes", "boxUp": "Brick up", "boxDn": "Brick down", "boxA": "Brick transparency", "forming": "Forming brick", "priceLine": "Live price line", "priceCol": "Price color", "grid": "Price scale and grid"}]];
   const lists = { market:['Auto','Crypto','Other'], style:['solid','dashed','dotted'], rrStyle:['solid','dashed','dotted'], rrMode:['SuperTrend','Signal candle','Renko bricks'] };
   const first = dr.querySelector('.sec'), cfg = AVI.cfg();
   groups.forEach(([title, labels]) => {
