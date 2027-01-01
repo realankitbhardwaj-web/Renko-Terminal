@@ -16230,12 +16230,30 @@ function manifestRender(){
   const nC=shown.filter(isC).length;
   window._manShown=shown.map(e=>({...e,cancel:!!isC(e)}));
   document.getElementById('manSummary').textContent=!all.length?'Is date ka koi order nahi mila':(!shown.length?'Search mein kuch nahi mila':'');
-  list.innerHTML=[..._manGroups(window._manShown)].map(([courier,g])=>
-    `<div style="border:1.5px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff">
-      <div style="font-size:14px;font-weight:900;color:#1e40af">🚚 ${esc(courier)}</div>
-      <div style="font-size:12px;font-weight:800;color:#374151;margin:4px 0 6px">Parcel: ${g.parcels} · Product: ${g.pcs} · Combo: ${g.combo}${g.cancel?` · <span style="color:#dc2626">Cancel: ${g.cancel}</span>`:''}</div>
-      ${[...g.products].sort((x,y)=>y[1]-x[1]).map(([name,q])=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:#111827;border-top:1px solid #eef2ff;padding:3px 0"><span>${esc(name)}</span><b>${q}</b></div>`).join('')}
-    </div>`).join('');
+  const themes=[['#6366f1','#a855f7'],['#f97316','#ef4444'],['#0ea5e9','#2563eb'],['#10b981','#059669'],['#ec4899','#be185d'],['#f59e0b','#d97706']];
+  const tile=(icon,label,val,bg,fg)=>`<div style="background:${bg};border-radius:12px;padding:8px 4px;text-align:center"><div style="font-size:22px;font-weight:900;color:${fg};line-height:1.1">${val}</div><div style="font-size:10px;font-weight:800;color:${fg}">${icon} ${label}</div></div>`;
+  list.innerHTML=[..._manGroups(window._manShown)].map(([courier,g],i)=>{
+    const [c1,c2]=themes[i%themes.length];
+    const max=Math.max(1,...g.products.values());
+    const prods=[...g.products].sort((x,y)=>y[1]-x[1]).map(([name,q])=>
+      `<div style="margin-top:9px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span style="font-size:12px;font-weight:800;color:#111827">${esc(name)}</span>
+          <span style="background:linear-gradient(135deg,${c1},${c2});color:#fff;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:900">${q}</span>
+        </div>
+        <div style="height:5px;border-radius:5px;background:#f1f5f9;margin-top:4px"><div style="height:5px;border-radius:5px;width:${Math.round(q/max*100)}%;background:linear-gradient(90deg,${c1},${c2})"></div></div>
+      </div>`).join('');
+    return `<div style="border-radius:18px;overflow:hidden;margin-top:12px;background:#fff;box-shadow:0 6px 18px rgba(30,41,59,.14)">
+      <div style="background:linear-gradient(135deg,${c1},${c2});padding:12px 14px;color:#fff;font-size:16px;font-weight:900">🚚 ${esc(courier)}</div>
+      <div style="padding:10px 12px 14px">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+          ${tile('📦','Parcel',g.parcels,'#dbeafe','#1d4ed8')}${tile('🛍️','Product',g.pcs,'#dcfce7','#15803d')}${tile('🎁','Combo',g.combo,'#fef3c7','#b45309')}
+        </div>
+        ${g.cancel?`<div style="margin-top:8px;background:#fee2e2;color:#b91c1c;border-radius:10px;padding:6px 10px;font-size:12px;font-weight:900">❌ Cancel: ${g.cancel}</div>`:''}
+        ${prods}
+      </div>
+    </div>`;
+  }).join('');
 }
 // combo = jis parcel mein 1 se zyada piece hain. Cancel parcel totals mein nahi ginte.
 function _manGroups(rows){
