@@ -464,6 +464,11 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
       <div id="indicatorDropdown" class="dropdown-panel hidden">
         <button class="chip-btn active" id="btnST">Supertrend</button>
         <button class="chip-btn" id="btnSTE">Renko Emulated Supertrend</button>
+        <button class="chip-btn" id="btnCandle">Candle mode</button>
+        <button class="chip-btn" id="btnRenko">Renko mode</button>
+        <button class="chip-btn" id="btnAvi">AVI Renko indicator</button>
+        <button class="chip-btn" id="btnSplit">Candle + Renko split</button>
+        <button class="chip-btn" id="btnInBrick">Candle inside bricks</button>
         <button class="chip-btn" id="btnEMA">EMA</button>
         <button class="chip-btn" id="btnICHI">Ichimoku</button>
         <button style="display:none" class="chip-btn" id="btnALLI">Alligator</button>
@@ -492,7 +497,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
   <div id="drawerBackdrop"></div>
   <div id="settingsDrawer">
     <button id="closeSettings">✕</button>
-    <h3>Settings (v7)</h3>
+    <h3>Settings (v25)</h3>
     <input id="setSearch" type="search" placeholder="Search settings…" autocomplete="off">
     <div id="presetBox"><select id="presetSel"></select><button class="chip-btn" id="presetLoad">Load</button><button class="chip-btn" id="presetSave">Save…</button><button class="chip-btn" id="presetDel" title="Delete preset">🗑</button></div>
 
@@ -2659,7 +2664,8 @@ function cloudOk(bars, i, d){
 
 // every other indicator and the strategy stay off, even if an old preset turns them on
 function onlyIchimoku(){
-  const ind = state.indicators; ind.stratOn = false; ind.zlkOn = false;
+  const ind = state.indicators; for (const k in ind) if (ind[k] === true) ind[k] = false;
+  return;
   if (!state.settings.v6){ state.settings.v6 = 1; ind.supertrend = ind.stEmu = ind.emaOn = ind.ichimoku = true; }
 }
 const Render = {
@@ -3078,7 +3084,7 @@ const Render = {
       if (state.indicators.emaOn) Overlays.drawEMAOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.zlkOn) Overlays.drawZlkOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) STX.draw('st', ctx, startIdx, endIdx, xToPx, yToPx, true);
-      if (state.indicators.stEmu) STX.draw('se', ctx, startIdx, endIdx, xToPx, yToPx, true);
+      AVI.main(ctx, startIdx, endIdx, xToPx, yToPx, true);
       if (state.indicators.zlema) Overlays.drawZlemaOnRenko(ctx, visible, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.reversalZones) Overlays.drawReversalZonesOnRenko(ctx, startIdx, endIdx, xToPx, yToPx);
     } else {
@@ -3088,6 +3094,7 @@ const Render = {
       if (state.renkoOverlay) this.drawRenkoOverlay(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.emaOn) Overlays.drawEMA(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.supertrend) STX.draw('st', ctx, startIdx, endIdx, xToPx, yToPx, false);
+      AVI.main(ctx, startIdx, endIdx, xToPx, yToPx, false);
       if (state.indicators.zlema) Overlays.drawZlema(ctx, startIdx, endIdx, xToPx, yToPx);
       if (state.indicators.reversalZones) Overlays.drawReversalZones(ctx, startIdx, endIdx, xToPx, yToPx);
     }
@@ -5680,23 +5687,83 @@ document.querySelectorAll('#settingsDrawer h4').forEach(h => {
 const STX = {
   def: { period:10, mult:3, source:'close', up:'#34d3b3', down:'#7461ee', width:1.8, style:'solid', line:true, signals:true, buySym:'triangle', sellSym:'triangle', size:1.1, cloudOnly:false },
   memo: {},
-  cfg(k){ return Object.assign({}, this.def, k === 'se' ? { up:'#22c55e', down:'#ef4444' } : {}, (state.settings.stx || {})[k]); },
+  cfg(k){ return Object.assign({}, this.def, k === 'se' ? { up:'#089981', down:'#f23645', width:2, calc:'Chart bricks (GitHub wala)', brickMode:'ATR (frozen once)', brickFixed:1, brickAtrLen:14, bandSrc:'Live chart ATR', len:10, preview:true, zones:true, tags:true, levels:false } : { source:'hl2' }, (state.settings.stx || {})[k]); },
+  // Tick chart: keep our own 1-minute history (live ticks don't build time candles reliably)
+  tickBars(){
+    let t = this.tb;
+    if (!t || t.sym !== state.symbol){
+      t = this.tb = { sym:state.symbol, bars:[] };
+      const retry = () => setTimeout(() => { if (this.tb === t) this.tb = null; }, 5000);
+      fetchHistorical(t.sym, '1m').then(r => { t.bars = r.candles.slice(); if (!t.bars.length) retry(); Render.draw(); }).catch(retry);
+    }
+    const p = state.livePrice, last = t.bars[t.bars.length-1], m = Math.floor(Date.now()/60000)*60000;
+    if (last && p){
+      if (m > last.t) t.bars.push({ t:m, o:p, h:p, l:p, c:p });
+      else { last.h = Math.max(last.h,p); last.l = Math.min(last.l,p); last.c = p; }
+    }
+    return t.bars;
+  },
+  atr(c, n){ const out = []; let sum = 0, a = null; for (let i=0;i<c.length;i++){ const tr = i ? Math.max(c[i].h-c[i].l, Math.abs(c[i].h-c[i-1].c), Math.abs(c[i].l-c[i-1].c)) : c[i].h-c[i].l; if (i < n){ sum += tr; if (i === n-1) a = sum/n; } else a = (a*(n-1)+tr)/n; out.push(a); } return out; },
+  // Port of the Pine "Renko-Emulated SuperTrend": virtual bricks from candle closes, last candle = live preview
+  emu(c, o){
+    const A = this.atr(c, o.brickAtrLen), L = this.atr(c, o.len), line = [], dir = [], up = [], dn = [];
+    let st = { lc:null, d:0, up:null, dn:null, sd:0 }, size = null, val = null;
+    for (let i=0;i<c.length;i++){
+      const live = i === c.length-1, bs = A[i] > 0 ? A[i] : null;
+      if (o.brickMode === 'ATR (live)'){ if (!live && bs != null) size = bs; }
+      else if (size == null) size = o.brickMode === 'Traditional (fixed)' ? (o.brickFixed > 0 ? o.brickFixed : null) : bs;
+      const sz = o.brickMode === 'ATR (live)' ? (bs == null ? size : bs) : size;
+      let show = st;
+      if (sz > 0 && (!live || o.preview)){
+        const a = (o.bandSrc === 'Live chart ATR' && L[i] > 0) ? L[i] : sz, p = c[i].c, n = Object.assign({}, st);
+        if (n.lc == null) n.lc = p;
+        const mid0 = n.lc - n.d*sz/2;
+        if (n.sd === 1 && n.dn != null) n.dn = Math.max(n.dn, mid0 - o.mult*a);
+        if (n.sd === -1 && n.up != null) n.up = Math.min(n.up, mid0 + o.mult*a);
+        for (let k=0;k<10000;k++){
+          const upT = n.d === -1 ? n.lc + 2*sz : n.lc + sz, dnT = n.d === 1 ? n.lc - 2*sz : n.lc - sz;
+          const nd = p >= upT ? 1 : p <= dnT ? -1 : 0;
+          if (!nd) break;
+          n.lc += nd*sz; n.d = nd;
+          const mid = n.lc - nd*sz/2, ru = mid + o.mult*a, rd = mid - o.mult*a;
+          if (!n.sd){ n.sd = nd; n.up = ru; n.dn = rd; continue; }
+          let fl = false;
+          if (n.sd === -1 && n.lc > n.up){ n.sd = 1; fl = true; }
+          else if (n.sd === 1 && n.lc < n.dn){ n.sd = -1; fl = true; }
+          if (n.sd === 1) n.dn = (fl || n.dn == null) ? rd : Math.max(n.dn, rd);
+          else n.up = (fl || n.up == null) ? ru : Math.min(n.up, ru);
+        }
+        show = n; if (!live) st = n;
+      }
+      const v = show.sd === 1 ? show.dn : show.sd === -1 ? show.up : null;
+      if (v != null) val = v;
+      line.push(val); dir.push(show.sd || null);
+      up.push(show.lc == null || sz == null ? null : show.lc + (show.d === -1 ? 2 : 1)*sz);
+      dn.push(show.lc == null || sz == null ? null : show.lc - (show.d === 1 ? 2 : 1)*sz);
+    }
+    return { line, dir, up, dn };
+  },
   draw(k, ctx, a, b, xToPx, yToPx, renko){
-    const o = this.cfg(k), bricks = state.classicRenkoBricks, candles = state.candles;
-    const bars = k === 'se' ? bricks : candles;
+    const o = this.cfg(k), bricks = state.classicRenkoBricks;
+    const inside = false;
+    const own = k === 'se' && renko && !inside && o.calc !== 'Candle (Pine code)';
+    const candles = own ? bricks.map(x => ({ t:x.t, o:x.o, c:x.c, h:Math.max(x.o,x.c), l:Math.min(x.o,x.c) })) : inside ? window.tickCandles() : k === 'se' && renko && state.tf === 'Tick' ? this.tickBars() : state.candles;
+    const bars = k === 'st' && renko ? bricks : candles;
     if (!bars.length) return;
-    const last = bars[bars.length-1], key = [bars.length, bars[0].t, last.c, last.h, last.l, o.period, o.mult, o.source].join();
+    const last = bars[bars.length-1], key = [own, bars.length, bars[0].t, last.c, last.h, last.l, o.period, o.mult, o.source, o.brickMode, o.brickFixed, o.brickAtrLen, o.bandSrc, o.len, o.preview].join();
     let m = this.memo[k];
     if (!m || m.key !== key){
-      const src = k === 'se' ? bars.map(x => ({ h:Math.max(x.o,x.c), l:Math.min(x.o,x.c), c:x.c })) : bars;
-      m = this.memo[k] = { key, r: Indicators.supertrendCore(src, o.period, o.mult, o.source) };
+      const r = k === 'se' && !own ? this.emu(bars, o) : own ? Indicators.supertrendCore(bars, o.len, o.mult, 'close') : Indicators.supertrendCore(renko ? bars.map(x => ({ h:Math.max(x.o,x.c), l:Math.min(x.o,x.c), c:x.c })) : bars, o.period, o.mult, o.source);
+      m = this.memo[k] = { key, r };
     }
     let { line, dir } = m.r;
     let flip = -1; for (let i=dir.length-1;i>0;i--) if (dir[i-1] != null && dir[i] !== dir[i-1]){ flip = i; break; }
-    if (renko && k === 'st') flip = -1;
-    if (renko && k === 'st'){
+    let lvUp = m.r.up, lvDn = m.r.dn;
+    if (renko && k === 'se') flip = -1;
+    if (renko && k === 'se' && !own){
       let j = -1;
-      const idx = bricks.map(x => { while (j+1 < candles.length && candles[j+1].t <= x.t) j++; return j - 1; });
+      const idx = bricks.map(x => { while (j+1 < candles.length && candles[j+1].t <= x.t) j++; return j; });
+      if (lvUp){ lvUp = idx.map(n => lvUp[n]); lvDn = idx.map(n => lvDn[n]); }
       line = idx.map(n => n < 0 ? null : line[n]); dir = idx.map(n => n < 0 ? null : dir[n]);
     }
     ctx.save();
@@ -5704,6 +5771,8 @@ const STX = {
     for (let i = Math.max(0,a); i <= b; i++){
       if (line[i] == null){ px = null; continue; }
       const x = xToPx(i), y = yToPx(line[i]), color = dir[i] === 1 ? o.up : o.down;
+      if (o.zones && dir[i]){ const w = Math.abs(xToPx(i+1) - x); ctx.globalAlpha = 0.15; ctx.fillStyle = color; ctx.fillRect(x - w/2, 0, w, ctx.canvas.height); ctx.globalAlpha = 1; }
+      if (o.levels && lvUp && lvUp[i] != null){ ctx.fillStyle = '#9ca3af'; ctx.fillRect(x-1, yToPx(lvUp[i])-1, 2, 2); ctx.fillRect(x-1, yToPx(lvDn[i])-1, 2, 2); }
       if (o.line && px != null && dir[i] === dir[i-1]){
         ctx.strokeStyle = color; applyLineStyle(ctx, o.width, o.style);
         ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(x,y); ctx.stroke();
@@ -5712,6 +5781,10 @@ const STX = {
       if (o.signals && bar && i > 0 && dir[i-1] != null && dir[i] !== dir[i-1] && (!o.cloudOnly || cloudOk(renko ? bricks : candles, i, dir[i] === 1 ? 1 : -1))){
         const bull = dir[i] === 1, low = renko ? Math.min(bar.o,bar.c) : bar.l, high = renko ? Math.max(bar.o,bar.c) : bar.h;
         Render.signalSym(ctx, bull ? o.buySym : o.sellSym, x, bull ? yToPx(low)+14 : yToPx(high)-14, 5*o.size, bull, color, k+'|'+(bull?'B':'S')+'|'+i, i, i === flip);
+      }
+      if (o.tags && bar && i > 0 && dir[i-1] != null && dir[i] !== dir[i-1]){
+        const bull = dir[i] === 1, ty = bull ? yToPx(renko ? Math.min(bar.o,bar.c) : bar.l) + 28 : yToPx(renko ? Math.max(bar.o,bar.c) : bar.h) - 28;
+        ctx.fillStyle = color; ctx.fillRect(x-18, ty-8, 36, 16); ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(bull ? 'BULL' : 'BEAR', x, ty);
       }
       px = x; py = y;
     }
@@ -5725,13 +5798,26 @@ const STX = {
   const sym = f => `<select data-f="${f}">${document.getElementById('stBuySym').innerHTML.replace(/ selected(="")?/g,'')}</select>`;
   const num = (f, step) => `<input type="number" data-f="${f}" step="${step}" min="0.1">`;
   box.innerHTML = [['st','Supertrend'],['se','Renko Emulated Supertrend']].map(([k,n]) => `<div data-k="${k}"><h4>${n}</h4>`
-    + row('ATR Period', num('period',1)) + row('Multiplier', num('mult',0.1)) + row('Source', sel('source',['close','hl2']))
+    + (k === 'st' ? row('ATR Period', num('period',1)) + row('Multiplier', num('mult',0.1)) + row('Source', sel('source',['hl2','close']))
+      : row('Calculation', sel('calc',['Chart bricks (GitHub wala)','Candle (Pine code)'])) + row('Brick size mode', sel('brickMode',['ATR (frozen once)','ATR (live)','Traditional (fixed)'])) + row('Fixed brick size', num('brickFixed',0.01)) + row('ATR length for brick size', num('brickAtrLen',1))
+      + row('Band ATR source', sel('bandSrc',['Live chart ATR','Brick ATR (locked)'])) + row('Multiplier', num('mult',0.1)) + row('Live ATR length', num('len',1))
+      + ['preview:React on live bar','zones:BEAR/BULL zones','tags:BULL/BEAR bubbles','levels:Next-brick levels'].map(x => row(x.split(':')[1], `<input type="checkbox" data-f="${x.split(':')[0]}">`)).join(''))
     + row('Line', '<input type="checkbox" data-f="line">') + row('Up color', '<input type="color" data-f="up">') + row('Down color', '<input type="color" data-f="down">')
     + row('Thickness', num('width',0.2)) + row('Style', sel('style',['solid','dashed','dotted']))
     + row('Signals', '<input type="checkbox" data-f="signals">') + row('Buy symbol', sym('buySym')) + row('Sell symbol', sym('sellSym')) + row('Signals only outside Ichimoku cloud', '<input type="checkbox" data-f="cloudOnly">') + row('Signal size', num('size',0.1)) + '</div>').join('');
-  old.after(box);
+  const dr = document.getElementById('settingsDrawer');
+  const ema = [...dr.querySelectorAll('h4')].find(h => h.textContent.trim().startsWith('EMA (trend)'));
+  const built = ema.closest('.sec'), before = built || ema;
+  [...box.children].forEach(d => {
+    const h = d.querySelector('h4'); d.className = '';
+    if (!built){ before.before(h, d); return; }
+    const sec = document.createElement('div'), body = document.createElement('div');
+    sec.className = 'sec'; body.className = 'secBody'; h.className = 'secHead'; h.onclick = () => sec.classList.toggle('open');
+    body.appendChild(d); sec.append(h, body); before.before(sec);
+  });
+  box.remove();
   const stray = document.getElementById('stSigSize'); if (stray) stray.closest('.row').style.display = 'none';
-  box.querySelectorAll('[data-f]').forEach(el => {
+  document.querySelectorAll('#settingsDrawer [data-f]').forEach(el => {
     const k = el.closest('[data-k]').dataset.k, f = el.dataset.f, check = el.type === 'checkbox';
     el[check ? 'checked' : 'value'] = STX.cfg(k)[f];
     el.addEventListener('change', () => {
@@ -5744,7 +5830,271 @@ const STX = {
   btn.classList.toggle('active', !!state.indicators.stEmu);
   btn.addEventListener('click', () => { state.indicators.stEmu = !state.indicators.stEmu; btn.classList.toggle('active', state.indicators.stEmu); saveLayout(); Render.draw(); });
   ['ST:supertrend','EMA:emaOn','ICHI:ichimoku'].forEach(x => { const [id,k] = x.split(':'); document.getElementById('btn'+id).classList.toggle('active', !!state.indicators[k]); });
-  Indicators.recompute(); Render.draw();
+  if (Render.canvas){ Indicators.recompute(); Render.draw(); }
+})();
+</script>
+<script>
+(() => {
+  const wrap = document.getElementById('chartWrap'), pane = document.createElement('div'), cv = document.createElement('canvas');
+  pane.style.cssText = 'flex:0 0 40%;min-height:0;position:relative;border-bottom:2px solid #8886;display:none';
+  cv.style.cssText = 'width:100%;height:100%;display:block;touch-action:none';
+  pane.appendChild(cv); wrap.before(pane);
+  let bars = [], sym = null, back = 0, dragX = null, step = 6, cross = null, moved = false, pinch = 0, seen = null, vz = 1, vy = null;
+  const pts = new Map();
+  // tick candles: every N raw trades make one candle
+  let raw = [], cnt = 0;
+  const per = () => state.settings.ticksPer || 10;
+  const push = (price) => { const l = bars[bars.length-1]; if (cnt && l){ l.h = Math.max(l.h,price); l.l = Math.min(l.l,price); l.c = price; } else return false; cnt = (cnt+1) % per(); return true; };
+  const add = (price, t) => { raw.push([price,t]); if (raw.length > 60000) raw.splice(0, 10000);
+    if (!push(price)){ bars.push({ t, o:price, h:price, l:price, c:price }); cnt = 1 % per(); if (bars.length > 8000) bars.splice(0, 1000); } };
+  const rebuild = () => { const old = raw; raw = []; bars = []; cnt = 0; back = 0; seen = null; old.forEach(x => add(x[0], x[1])); };
+  const tick = window.onTick;
+  window.onTick = function(price, t){ if (sym === state.symbol && isFinite(price)) add(price, t || Date.now()); return tick.apply(this, arguments); };
+  const seed = () => { sym = state.symbol; bars = []; raw = []; cnt = 0; seen = null; const my = sym;
+    fetchTicks(my).then(list => { if (my !== sym) return; const live = raw; raw = []; bars = []; cnt = 0; list.forEach(x => add(x.c, x.t)); const from = list.length ? list[list.length-1].t : 0; live.forEach(x => { if (x[1] > from) add(x[0], x[1]); }); }).catch(() => {}); };
+  const draw = () => {
+    const combo = false;
+    if (full() !== (pane.style.display !== 'none')) apply();
+    if (!full()) return;
+    if (sym !== state.symbol) seed();
+    const w = pane.clientWidth, h = pane.clientHeight, d = window.devicePixelRatio || 1, g = cv.getContext('2d');
+    cv.width = w*d; cv.height = h*d; g.setTransform(d,0,0,d,0,0);
+    g.font = '11px sans-serif'; g.fillStyle = '#888';
+    if (!bars.length){ g.fillText('Tick data aa raha hai…', 8, 20); return; }
+    const o = AVI.cfg(), r = AVI.calc(bars), plot = w - 56, hh = h - 16, n = Math.floor(plot/step);
+    back = Math.max(0, Math.min(back, bars.length - n));
+    const end = bars.length - back, start = Math.max(0, end - n);
+    let min = Infinity, max = -Infinity;
+    for (let i=start;i<end;i++){ min = Math.min(min, bars[i].l, r.line[i] ?? Infinity); max = Math.max(max, bars[i].h, r.line[i] ?? -Infinity); }
+    const boxes = [];
+    if (combo){
+      const br = state.classicRenkoBricks, sec = t => t;
+      const at = t => { let lo = 0, hi = bars.length; while (lo < hi){ const m = (lo+hi) >> 1; if (bars[m].t <= t) lo = m+1; else hi = m; } return lo; };
+      for (let j=br.length-1;j>0;j--){
+        const z = at(sec(br[j].t)) - 1; if (z < start) break;
+        const a = Math.min(z, at(sec(br[j-1].t)));
+        if (a >= end || sec(br[j].t) < bars[0].t) continue;
+        boxes.push({ a:Math.max(a,start), z:Math.min(z,end-1), o:br[j].o, c:br[j].c });
+        min = Math.min(min, br[j].o, br[j].c); max = Math.max(max, br[j].o, br[j].c);
+      }
+    }
+    for (let i=start;i<end;i++) for (const v of [r.hi[i], r.lo[i]]) if (v != null){ min = Math.min(min,v); max = Math.max(max,v); }
+    const pad = (max-min)*0.12 || 1; min -= pad; max += pad;
+    const mid = (min+max)/2, half = (max-min)/2*vz; min = mid-half; max = mid+half;
+    const Y = v => hh - (v-min)/(max-min)*hh, X = i => plot - (end-i)*step + step/2;
+    const v = AVI.cfg();
+    if (v.grid){ const raw = (max-min)/8, mag = Math.pow(10, Math.floor(Math.log10(raw))), st = [1,2,2.5,5,10].find(m => m*mag >= raw)*mag;
+      g.font = '11px sans-serif'; for (let q = Math.ceil(min/st)*st; q < max; q += st){ g.globalAlpha = 0.18; g.strokeStyle = '#888'; g.beginPath(); g.moveTo(0,Y(q)); g.lineTo(plot,Y(q)); g.stroke(); g.globalAlpha = 1; g.fillStyle = '#888'; g.fillText(q.toFixed(2), plot+4, Y(q)+4); } }
+    for (const k of v.boxes ? boxes : []){
+      const x1 = X(k.a)-step/2, bw = Math.max(step, X(k.z)+step/2-x1), y = Y(Math.max(k.o,k.c)), bh = Math.abs(Y(k.o)-Y(k.c));
+      g.fillStyle = g.strokeStyle = k.c >= k.o ? v.boxUp : v.boxDn; g.globalAlpha = 1-v.boxA/100; g.fillRect(x1, y, bw, bh); g.globalAlpha = 1; g.lineWidth = 1.2; g.strokeRect(x1, y, bw, bh);
+    }
+    for (let i=start;i<end;i++){
+      const b = bars[i], x = X(i);
+      if (!v.candles) continue;
+      g.fillStyle = g.strokeStyle = b.c >= b.o ? v.cUp : v.cDn; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, Y(b.h)); g.lineTo(x, Y(b.l)); g.stroke();
+      g.fillRect(x-step*0.35, Y(Math.max(b.o,b.c)), step*0.7, Math.max(1, Math.abs(Y(b.o)-Y(b.c))));
+    }
+    if (state.settings.aviOn !== false) AVI.paint(g, bars, r, start, end-1, X, Y, i => i, plot);
+    const br = state.classicRenkoBricks, last = br[br.length-1], price = bars[bars.length-1].c;
+    const hline = (v, col, dash) => { g.strokeStyle = col; g.lineWidth = 1; g.setLineDash(dash); g.beginPath(); g.moveTo(0,Y(v)); g.lineTo(plot,Y(v)); g.stroke(); g.setLineDash([]); };
+    if (combo && v.forming && last && !back){
+      const size = Math.abs(last.c-last.o) || 1, up = last.c >= last.o, upT = last.c + (up ? size : 2*size), dnT = last.c - (up ? 2*size : size);
+      const base = price >= last.c ? Math.max(last.o,last.c) : Math.min(last.o,last.c);
+      let j = bars.length; while (j > start && bars[j-1].t > last.t) j--;
+      const x1 = X(j)-step/2, x2 = Math.max(x1+step, X(end-1)+step/2);
+      g.strokeStyle = price >= base ? '#26a69a' : '#e91e63'; g.setLineDash([5,4]); g.strokeRect(x1, Math.min(Y(base),Y(price)), x2-x1, Math.abs(Y(price)-Y(base))); g.setLineDash([]);
+      hline(upT, '#26a69a88', [2,4]); hline(dnT, '#e91e6388', [2,4]);
+      g.fillStyle = '#26a69a'; g.fillText('▲ '+upT.toFixed(2), 8, Y(upT)-3); g.fillStyle = '#e91e63'; g.fillText('▼ '+dnT.toFixed(2), 8, Y(dnT)+12);
+    }
+    if (v.priceLine){ hline(price, v.priceCol, [6,4]); g.fillStyle = v.priceCol; g.fillRect(plot, Y(price)-8, 56, 16); g.fillStyle = '#000'; g.fillText(price.toFixed(2), plot+4, Y(price)+4); }
+    g.fillStyle = '#888';
+    const gap = Math.ceil(90/step);
+    for (let i=end-1;i>=start;i-=gap) g.fillText(new Date(bars[i].t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}), Math.max(0,X(i)-24), h-3);
+    if (cross){
+      const i = Math.max(start, Math.min(end-1, end-1-Math.floor((plot-cross.x)/step))), v = min + (hh-cross.y)/hh*(max-min);
+      g.strokeStyle = '#888'; g.setLineDash([3,3]); g.beginPath(); g.moveTo(X(i),0); g.lineTo(X(i),hh); g.moveTo(0,cross.y); g.lineTo(plot,cross.y); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#333'; g.fillRect(plot, cross.y-8, 56, 16); g.fillRect(8, 22, 240, 17); g.fillStyle = '#fff'; g.fillText(v.toFixed(2), plot+4, cross.y+4);
+      const b = bars[i]; g.fillText(new Date(b.t).toLocaleTimeString()+'  O '+b.o.toFixed(2)+'  C '+b.c.toFixed(2), 12, 34);
+    }
+    // alert once when a closed candle flips the trend
+    const f = bars.length-2;
+    if (f > 0 && r.dir[f-1] && r.dir[f] !== r.dir[f-1] && seen !== bars[f].t){
+      if (seen !== null){ const msg = (r.dir[f] === 1 ? 'BUY' : 'SELL') + ' flip · ' + bars[f].c.toFixed(2); try { Alerts.toast(msg); navigator.vibrate && navigator.vibrate([200,100,200]); } catch(e){} }
+      seen = bars[f].t;
+    } else if (seen === null) seen = 0;
+    
+    g.fillStyle = '#888'; g.fillText(combo ? per()+' tick candles inside bricks · AVI Renko' : per()+' tick candles · AVI Renko', 8, 14);
+  };
+  // one finger: drag = scroll, tap = crosshair on/off. two fingers: zoom
+  const pos = e => { const q = cv.getBoundingClientRect(); return { x:e.clientX-q.left, y:e.clientY-q.top }; };
+  const dist = () => { const [a,b] = [...pts.values()]; return Math.hypot(a.x-b.x, a.y-b.y); };
+  cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, pos(e)); cv.setPointerCapture(e.pointerId); if (pts.size === 1){ dragX = e.clientX; moved = false; vy = pos(e).x > cv.clientWidth-56 ? e.clientY : null; } else { pinch = dist(); moved = true; } });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, pos(e));
+    if (pts.size > 1){ const d = dist(); if (pinch && d){ step = Math.max(1, Math.min(60, step*d/pinch)); pinch = d; draw(); } return; }
+    if (vy != null){ vz = Math.max(0.2, Math.min(8, vz*Math.exp((e.clientY-vy)/150))); vy = e.clientY; moved = true; draw(); return; }
+    if (dragX == null) dragX = e.clientX;
+    if (cross){ if (Math.abs(e.clientX-dragX) > 4) moved = true; cross = pos(e); draw(); return; }
+    const k = Math.trunc((e.clientX-dragX)/step); if (k){ moved = true; back += k; dragX += k*step; draw(); }
+  });
+  const up = e => { if (pts.size === 1 && !moved && e.type === 'pointerup'){ cross = cross ? null : pos(e); draw(); } pts.delete(e.pointerId); pinch = 0; vy = null; if (pts.size) dragX = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const btn = document.getElementById('btnSplit');
+  const zoom = document.createElement('div'); zoom.style.cssText = 'position:absolute;left:12px;bottom:12px;display:flex;gap:8px';
+  [['+',1.3],['−',1/1.3]].forEach(([t,f]) => { const z = document.createElement('button'); z.className = 'chip-btn'; z.textContent = t; z.onclick = () => { step = Math.max(1, Math.min(60, step*f)); draw(); }; zoom.appendChild(z); });
+  const sel = document.createElement('select'); sel.className = 'chip-btn';
+  [1,5,10,25,50,100,200].forEach(n => sel.add(new Option(n+' tick', n))); sel.value = per();
+  sel.onchange = () => { state.settings.ticksPer = +sel.value; saveLayout(); rebuild(); draw(); };
+  zoom.appendChild(sel);
+  zoom.style.bottom = '22px';
+  pane.appendChild(zoom);
+  ['pointerdown','pointermove','pointerup','touchstart','touchmove','touchend','wheel','mousedown','mousemove','click','dblclick'].forEach(n => pane.addEventListener(n, e => e.stopPropagation()));
+  const full = () => state.chartType !== 'renko' && state.tf === 'Tick';
+  const apply = () => {
+    const combo = full();
+    if (combo){ wrap.appendChild(pane); wrap.style.position = 'relative'; pane.style.cssText = 'position:absolute;inset:0;z-index:30;background:' + getComputedStyle(document.body).backgroundColor; }
+    else { wrap.before(pane); pane.style.cssText = 'flex:0 0 40%;min-height:0;position:relative;border-bottom:2px solid #8886'; }
+    pane.style.display = combo ? 'block' : 'none';
+    zoom.style.display = 'flex'; btn.classList.toggle('active', !!state.settings.split); if (Render.canvas){ Render.resize(); Render.draw(); } draw(); };
+  btn.addEventListener('click', () => { state.settings.split = !state.settings.split; saveLayout(); apply(); });
+  // history candles before the first tick + live 1s candles
+  window.tickCandles = () => { if (sym !== state.symbol) seed(); const from = bars.length ? bars[0].t : Infinity; return state.baseCandles.filter(c => c.t < from).concat(bars); };
+  const ib = document.getElementById('btnInBrick'); ib.classList.toggle('active', !!state.settings.inBrick);
+  ib.addEventListener('click', () => { const on = state.settings.inBrick = !state.settings.inBrick; ib.classList.toggle('active', on);
+    if (on) state.settings.split = false;
+    saveLayout(); apply(); });
+  const bC = document.getElementById('btnCandle'), bR = document.getElementById('btnRenko'), bA = document.getElementById('btnAvi');
+  const marks = () => { bR.classList.toggle('active', state.chartType === 'renko'); bC.classList.toggle('active', state.chartType !== 'renko'); bA.classList.toggle('active', state.settings.aviOn !== false); };
+  const mode = t => { state.chartType = t; saveLayout(); apply(); marks(); };
+  bC.onclick = () => mode('candles'); bR.onclick = () => mode('renko');
+  bA.onclick = () => { state.settings.aviOn = state.settings.aviOn === false; saveLayout(); marks(); apply(); };
+  state.settings.split = state.settings.inBrick = false;
+  apply(); marks(); setInterval(() => { marks(); draw(); }, 300);
+})();
+</script>
+<style>#btnST,#btnSTE,#btnEMA,#btnICHI,#btnSplit,#btnInBrick{display:none !important}</style>
+<script>
+const AVI = {
+  def: { market:'Auto', preview:true, zones:true, tags:true, levels:false, cloud:true, line:true, up:'#089981', down:'#f23645', width:2, style:'solid', cloudA:80, zoneA:85,
+    mas:true, band:true, maBg:false, maBars:false, hold:true, dynamic:true, m1:'#2196f3', m2:'#ff9800', maBull:'#4caf50', maBear:'#f44336', maCross:false, entries:true,
+    brickLen:0, factor:0, stLen:0, warm:'#9e9e9e', cloudUp:'#089981', cloudDn:'#f23645', zoneUp:'#089981', zoneDn:'#f23645',
+    bullBub:'#089981', bullTxt:'#ffffff', bearBub:'#f23645', bearTxt:'#ffffff', tagSize:10, lvlColor:'#9e9e9e', maTF:2, maLen:200, maW:2, bandA:75, maNeut:'#9e9e9e',
+    bgBull:'#4caf50', bgBear:'#f44336', bgA:88, barBull:'#4caf50', barBear:'#f44336', buyCol:'#2e7d32', sellCol:'#c2185b', crossBull:'#4caf50', crossBear:'#f44336',
+    rrEntryCol:'#2265b9', rrSlCol:'#c32f44', rrTCol:'#00866b', rrW:2, rrStyle:'dashed', rrOffset:6, pastText:false,
+    candles:true, cUp:'#26a69a', cDn:'#e91e63', boxes:true, boxUp:'#26a69a', boxDn:'#e91e63', boxA:80, forming:true, priceLine:true, priceCol:'#f59e0b', grid:true,
+    rr:true, rrMode:'SuperTrend', rrBricks:2, t1:1, t2:2, t3:3, history:0 },
+  memo:{},
+  cfg(){ return Object.assign({}, this.def, state.settings.avi); },
+  // SMA 200 of high and low on 2-minute candles (built from 1m history)
+  ma(){
+    const m = STX.tickBars(), two = [], o = this.cfg(), ms = Math.max(1, o.maTF)*60000, N = Math.max(1, Math.round(o.maLen));
+    for (const c of m){ const t = Math.floor(c.t/ms)*ms, l = two[two.length-1]; if (l && l.t === t){ l.h = Math.max(l.h,c.h); l.l = Math.min(l.l,c.l); } else two.push({ t, h:c.h, l:c.l }); }
+    let H = 0, L = 0;
+    return two.map((c,i) => { H += c.h; L += c.l; if (i >= N){ H -= two[i-N].h; L -= two[i-N].l; } return { t:c.t, h:i >= N-1 ? H/N : null, l:i >= N-1 ? L/N : null }; });
+  },
+  calc(bars){
+    const o = this.cfg(), n = bars.length, last = bars[n-1];
+    const crypto = o.market === 'Auto' ? !/^(XAU|XAG)/.test(state.symbol) : o.market === 'Crypto';
+    const key = [state.symbol, n, bars[0] && bars[0].t, last && last.c, last && last.h, last && last.l, STX.tickBars().length, JSON.stringify(o)].join();
+    const old = this.memo[key]; if (old) return old;
+    const r = STX.emu(bars, { brickMode:'ATR (live)', brickAtrLen:o.brickLen || (crypto ? 7 : 5), len:o.stLen || (crypto ? 14 : 2), mult:o.factor || (crypto ? 3 : 2.1), bandSrc:'Live chart ATR', preview:o.preview });
+    const ma = this.ma(); let j = -1, tr = 0;
+    r.hi = []; r.lo = []; r.trend = []; r.sig = [];
+    bars.forEach((b,i) => {
+      while (j+1 < ma.length && ma[j+1].t + Math.max(1, o.maTF)*60000 <= b.t) j++;
+      const a = j >= 0 ? ma[j] : {}, u = a.h == null ? null : Math.max(a.h,a.l), d = a.h == null ? null : Math.min(a.h,a.l);
+      if (u != null){ if (b.c >= u) tr = 1; else if (b.c <= d) tr = -1; else if (!o.hold) tr = 0; }
+      r.hi.push(a.h ?? null); r.lo.push(a.l ?? null); r.trend.push(tr);
+      const p = i ? bars[i-1].c : null, pu = i && r.hi[i-1] != null ? Math.max(r.hi[i-1], r.lo[i-1]) : null, pd = i && r.hi[i-1] != null ? Math.min(r.hi[i-1], r.lo[i-1]) : null;
+      r.sig.push(u != null && pu != null ? (b.c > u && p <= pu ? 1 : b.c < d && p >= pd ? -1 : 0) : 0);
+    });
+    // trades: entry at flip close, stop by chosen basis, targets in R
+    const A = STX.atr(bars, o.brickLen || (crypto ? 7 : 5)); r.trades = [];
+    for (let i=1;i<n;i++){
+      if (r.dir[i-1] == null || r.dir[i] === r.dir[i-1]) continue;
+      const side = r.dir[i], e = bars[i].c;
+      let st = o.rrMode === 'SuperTrend' ? r.line[i] : o.rrMode === 'Signal candle' ? (side === 1 ? bars[i].l : bars[i].h) : e - side*o.rrBricks*A[i];
+      if (st == null || (e-st)*side <= 0) st = e - side*0.01;
+      r.trades.push({ i, side, e, st, t:[o.t1,o.t2,o.t3].map(k => e + (e-st)*k) });
+    }
+    this.memo = { [key]:r }; return r;
+  },
+  paint(g, bars, r, a, b, X, Y, at, right){
+    const o = this.cfg(), H = g.canvas.height, seg = (x1,y1,x2,y2,col,w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); };
+    const area = (pts, col, alpha) => { g.globalAlpha = alpha; g.fillStyle = col; g.beginPath(); pts.forEach((p,k) => k ? g.lineTo(p[0],p[1]) : g.moveTo(p[0],p[1])); g.fill(); g.globalAlpha = 1; };
+    const tag = (x, y, txt, col, fg) => { g.font = 'bold '+o.tagSize+'px sans-serif'; const w = g.measureText(txt).width+8; g.fillStyle = col; g.fillRect(x-w/2, y-o.tagSize*0.8, w, o.tagSize*1.6); g.fillStyle = fg || '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; };
+    g.save(); g.setLineDash([]);
+    for (let i=Math.max(1,a); i<=b; i++){
+      const n = at(i), m = at(i-1); if (n == null || n < 0 || m == null || m < 0) continue;
+      const x = X(i), px = X(i-1), w = x-px, d = r.dir[n], col = d === 1 ? o.up : d === -1 ? o.down : o.warm, bar = bars[n], fresh = n !== m;
+      if (o.zones && d){ g.globalAlpha = 1-o.zoneA/100; g.fillStyle = d === 1 ? o.zoneUp : o.zoneDn; g.fillRect(x-w/2, 0, w, H); g.globalAlpha = 1; }
+      if (o.maBg && r.trend[n]){ g.globalAlpha = 1-o.bgA/100; g.fillStyle = r.trend[n] === 1 ? o.bgBull : o.bgBear; g.fillRect(x-w/2, 0, w, H); g.globalAlpha = 1; }
+      if (r.hi[n] != null && r.hi[m] != null){
+        const tc = r.trend[n] === 1 ? o.maBull : r.trend[n] === -1 ? o.maBear : o.maNeut;
+        if (o.band) area([[px,Y(r.hi[m])],[x,Y(r.hi[n])],[x,Y(r.lo[n])],[px,Y(r.lo[m])]], tc, 1-o.bandA/100);
+        if (o.mas){ seg(px,Y(r.hi[m]),x,Y(r.hi[n]), o.dynamic ? tc : o.m1, o.maW); seg(px,Y(r.lo[m]),x,Y(r.lo[n]), o.dynamic ? tc : o.m2, o.maW); }
+      }
+      if (o.maBars && r.trend[n]){ g.fillStyle = r.trend[n] === 1 ? o.barBull : o.barBear; g.fillRect(x-1, Y(Math.max(bar.o,bar.c)), 2, Math.max(1, Math.abs(Y(bar.o)-Y(bar.c)))); }
+      if (r.line[n] != null && r.line[m] != null && d === r.dir[m]){
+        if (o.cloud) area([[px,Y(r.line[m])],[x,Y(r.line[n])],[x,Y(bar.c)],[px,Y(bars[m].c)]], d === 1 ? o.cloudUp : o.cloudDn, 1-o.cloudA/100);
+        if (o.line){ applyLineStyle(g, o.width, o.style); seg(px,Y(r.line[m]),x,Y(r.line[n]), col, o.width); g.setLineDash([]); }
+      }
+      if (o.levels && r.up[n] != null){ g.fillStyle = o.lvlColor; g.fillRect(x-1,Y(r.up[n]),2,2); g.fillRect(x-1,Y(r.dn[n]),2,2); }
+      if (!fresh) continue;
+      if (o.tags && r.dir[m] != null && d !== r.dir[m]) tag(x, d === 1 ? Y(bar.l)+24 : Y(bar.h)-24, d === 1 ? 'BULL' : 'BEAR', d === 1 ? o.bullBub : o.bearBub, d === 1 ? o.bullTxt : o.bearTxt);
+      if (o.entries && r.sig[n]) tag(x, r.sig[n] === 1 ? Y(bar.l)+10 : Y(bar.h)-10, r.sig[n] === 1 ? '◆B' : '◆S', r.sig[n] === 1 ? o.buyCol : o.sellCol);
+      if (o.maCross && r.hi[m] != null){ const now = r.hi[n]-r.lo[n], was = r.hi[m]-r.lo[m]; if (now*was < 0) tag(x, Y(r.hi[n])-14, now > 0 ? '▲MA+' : '▼MA-', now > 0 ? o.crossBull : o.crossBear); }
+    }
+    if (o.rr && r.trades.length){
+      const xOf = n => { for (let i=a;i<=b;i++) if (at(i) >= n) return X(i); return null; };
+      const list = r.trades.slice(-(1 + +o.history));
+      list.forEach((t,k) => {
+        const now = k === list.length-1, x1 = xOf(t.i), x2 = now ? right : xOf(list[k+1].i);
+        if (x2 == null || (x1 == null && !now)) return;
+        [[t.e,o.rrEntryCol,(t.side === 1 ? 'BULL' : 'BEAR')+' Entry'],[t.st,o.rrSlCol,'SL'],...t.t.map((v,q) => [v,o.rrTCol,'T'+(q+1)])].forEach(([v,col,name], q) => {
+          if (q > 1 && o.rrStyle !== 'solid') g.setLineDash(o.rrStyle === 'dotted' ? [2,3] : [5,4]); seg(x1 ?? 0, Y(v), x2, Y(v), col, q < 2 ? o.rrW : Math.max(1, o.rrW-1)); g.setLineDash([]);
+          if (now || o.pastText){ g.font = '10px sans-serif'; const txt = name+' '+v.toFixed(2), w = g.measureText(txt).width+6; g.fillStyle = col; const lx = (now ? right-o.rrOffset+6 : x2)-w; g.fillRect(lx, Y(v)-7, w, 14); g.fillStyle = '#fff'; g.fillText(txt, lx+3, Y(v)+3); }
+        });
+      });
+    }
+    g.restore();
+  },
+  main(ctx, a, b, xToPx, yToPx, renko){
+    if (state.settings.aviOn === false) return;
+    const bars = renko && state.tf === 'Tick' && window.tickCandles ? window.tickCandles() : state.candles;
+    if (!bars.length) return;
+    const r = this.calc(bars), br = state.classicRenkoBricks;
+    const at = !renko ? i => i < bars.length ? i : null : i => { if (!br[i]) return null; let lo = 0, hi = bars.length; while (lo < hi){ const m = (lo+hi) >> 1; if (bars[m].t <= br[i].t) lo = m+1; else hi = m; } return lo-1; };
+    this.paint(ctx, bars, r, a, b, xToPx, yToPx, at, ctx.canvas.clientWidth-64);
+  }
+};
+(() => {
+  const build = () => {
+  const dr = document.getElementById('settingsDrawer');
+  if (!dr.querySelector('.sec')) return setTimeout(build, 200);
+  dr.querySelectorAll('.sec').forEach(x => { const h = x.querySelector('.secHead'); if (h && /Supertrend|EMA|Ichimoku/i.test(h.textContent)) x.style.setProperty('display','none','important'); });
+  const groups = [["Engine", {"market": "Market", "brickLen": "Brick ATR length (0 = auto)", "factor": "SuperTrend factor (0 = auto)", "stLen": "SuperTrend length (0 = auto)", "preview": "Live bar preview"}], ["SuperTrend line & cloud", {"line": "Show line", "up": "Line bull", "down": "Line bear", "warm": "Warm-up color", "width": "Line thickness", "style": "Line style", "cloud": "Show cloud", "cloudUp": "Cloud bull", "cloudDn": "Cloud bear", "cloudA": "Cloud transparency"}], ["Zones, bubbles, levels", {"zones": "BULL/BEAR background", "zoneUp": "Bull zone", "zoneDn": "Bear zone", "zoneA": "Zone transparency", "tags": "Flip bubbles", "bullBub": "BULL bubble", "bullTxt": "BULL text", "bearBub": "BEAR bubble", "bearTxt": "BEAR text", "tagSize": "Bubble text size", "levels": "Next-brick thresholds", "lvlColor": "Threshold color"}], ["SMA band", {"mas": "Show both lines", "maTF": "Timeframe (minutes)", "maLen": "SMA length", "maW": "Line thickness", "dynamic": "Dynamic colors", "m1": "High line static", "m2": "Low line static", "band": "Trend band", "maBull": "Bull color", "maBear": "Bear color", "maNeut": "Neutral color", "bandA": "Band transparency", "maBg": "Trend background", "bgBull": "Bull background", "bgBear": "Bear background", "bgA": "Background transparency", "maBars": "Color bars by trend", "barBull": "Bull bars", "barBear": "Bear bars", "hold": "Hold trend inside band"}], ["Signals", {"entries": "Trend entry B/S", "buyCol": "B color", "sellCol": "S color", "maCross": "MA crossover signals", "crossBull": "MA+ color", "crossBear": "MA- color"}], ["Targets and stop-loss", {"rr": "Show levels", "rrMode": "Stop basis", "rrBricks": "Stop distance in bricks", "t1": "Target 1 (R)", "t2": "Target 2 (R)", "t3": "Target 3 (R)", "history": "Previous signals to keep", "pastText": "Labels on previous signals", "rrEntryCol": "Entry color", "rrSlCol": "SL color", "rrTCol": "Target color", "rrW": "Line thickness", "rrStyle": "Target line style", "rrOffset": "Label offset"}], ["Candles and bricks", {"candles": "Show candles", "cUp": "Candle up", "cDn": "Candle down", "boxes": "Show brick boxes", "boxUp": "Brick up", "boxDn": "Brick down", "boxA": "Brick transparency", "forming": "Forming brick", "priceLine": "Live price line", "priceCol": "Price color", "grid": "Price scale and grid"}]];
+  const lists = { market:['Auto','Crypto','Other'], style:['solid','dashed','dotted'], rrStyle:['solid','dashed','dotted'], rrMode:['SuperTrend','Signal candle','Renko bricks'] };
+  const first = dr.querySelector('.sec'), cfg = AVI.cfg();
+  groups.forEach(([title, labels]) => {
+    const sec = document.createElement('div'), head = document.createElement('h4'), body = document.createElement('div');
+    sec.className = 'sec'; head.className = 'secHead'; head.textContent = 'AVI · ' + title; body.className = 'secBody'; head.onclick = () => sec.classList.toggle('open');
+    Object.entries(labels).forEach(([k,label]) => {
+      const row = document.createElement('div'); row.className = 'row'; row.append(label + ' ');
+      const v = cfg[k], el = document.createElement(lists[k] ? 'select' : 'input');
+      if (lists[k]) lists[k].forEach(x => el.add(new Option(x,x))); else el.type = typeof v === 'boolean' ? 'checkbox' : typeof v === 'number' ? 'number' : 'color';
+      if (el.type === 'number') el.step = 0.1;
+      el[el.type === 'checkbox' ? 'checked' : 'value'] = v;
+      el.onchange = () => { (state.settings.avi || (state.settings.avi = {}))[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value; saveLayout(); AVI.memo = {}; if (Render.canvas) Render.draw(); };
+      row.appendChild(el); body.appendChild(row);
+    });
+    sec.append(head, body); first.before(sec);
+  });
+  if (Render.canvas) Render.draw();
+  };
+  build();
 })();
 </script>
 </body>
