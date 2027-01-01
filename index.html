@@ -1719,7 +1719,8 @@ function trueRange(prevClose, h, l){
 // Har brick ko uske time se pehle BAND ho chuki aakhri 15m candle ka ATR milta hai (no repaint).
 const ATR15 = {
   get min(){ try{ return +STX.cfg('st').atrTf || 15; }catch(e){ return 15; } },
-  get ms(){ return this.min * 60000; }, key: '', bars: [], from: Infinity, ver: 0, busy: false, tried: 0, memo: {},
+  get ms(){ return this.min * 60000; },
+  get manual(){ try{ return Math.max(0, +STX.cfg('st').atrManual || 0); }catch(e){ return 0; } }, key: '', bars: [], from: Infinity, ver: 0, busy: false, tried: 0, memo: {},
   symKey(){ return this.min + '|' + state.symbol + '|' + symAdj(state.symbol)(1000); },
   ensure(firstT){
     const key = this.symKey(), now = Date.now(), last = this.bars[this.bars.length-1];
@@ -1746,6 +1747,7 @@ const ATR15 = {
     Indicators.recompute(); Render.draw();
   },
   series(bricks, period){
+    if (this.manual > 0) return bricks.map(() => this.manual); // user ki di hui ATR value
     const key = this.symKey();
     this.ensure(bricks[0].t);
     if (key !== this.key) return bricks.map(() => null);
@@ -5741,7 +5743,7 @@ document.querySelectorAll('#settingsDrawer h4').forEach(h => {
 </script>
 <script>
 const STX = {
-  def: { atrTf:'15', period:10, mult:3, source:'close', up:'#34d3b3', down:'#7461ee', width:1.8, style:'solid', line:true, signals:true, buySym:'triangle', sellSym:'triangle', size:1.1, cloudOnly:false },
+  def: { atrTf:'15', atrManual:0, period:10, mult:3, source:'close', up:'#34d3b3', down:'#7461ee', width:1.8, style:'solid', line:true, signals:true, buySym:'triangle', sellSym:'triangle', size:1.1, cloudOnly:false },
   memo: {},
   cfg(k){ return Object.assign({}, this.def, k === 'se' ? { up:'#089981', down:'#f23645', width:2, calc:'Chart bricks (GitHub wala)', brickMode:'ATR (frozen once)', brickFixed:1, brickAtrLen:14, bandSrc:'Live chart ATR', len:10, preview:true, zones:true, tags:true, levels:false } : { source:'hl2' }, (state.settings.stx || {})[k]); },
   // Tick chart: keep our own 1-minute history (live ticks don't build time candles reliably)
@@ -5806,7 +5808,7 @@ const STX = {
     const candles = own ? bricks.map(x => ({ t:x.t, o:x.o, c:x.c, h:Math.max(x.o,x.c), l:Math.min(x.o,x.c) })) : inside ? window.tickCandles() : k === 'se' && renko && state.tf === 'Tick' ? this.tickBars() : state.candles;
     const bars = k === 'st' && renko ? bricks : candles;
     if (!bars.length) return;
-    const last = bars[bars.length-1], key = [own, bars.length, bars[0].t, last.c, last.h, last.l, o.period, o.mult, o.source, o.brickMode, o.brickFixed, o.brickAtrLen, o.bandSrc, o.len, o.preview, k === 'st' && renko ? ATR15.symKey() + ATR15.ver + ':' + bars.length : ''].join();
+    const last = bars[bars.length-1], key = [own, bars.length, bars[0].t, last.c, last.h, last.l, o.period, o.mult, o.source, o.brickMode, o.brickFixed, o.brickAtrLen, o.bandSrc, o.len, o.preview, k === 'st' && renko ? ATR15.symKey() + ATR15.ver + ':' + ATR15.manual + ':' + bars.length : ''].join();
     if (k === 'st' && renko) ATR15.ensure(bars[0].t);
     let m = this.memo[k];
     if (!m || m.key !== key){
@@ -5855,7 +5857,7 @@ const STX = {
   const sym = f => `<select data-f="${f}">${document.getElementById('stBuySym').innerHTML.replace(/ selected(="")?/g,'')}</select>`;
   const num = (f, step) => `<input type="number" data-f="${f}" step="${step}" min="0.1">`;
   box.innerHTML = [['st','Supertrend'],['se','Renko Emulated Supertrend']].map(([k,n]) => `<div data-k="${k}"><h4>${n}</h4>`
-    + (k === 'st' ? row('ATR Timeframe (minutes)', sel('atrTf',['5','15','30','60'])) + row('ATR Period', num('period',1)) + row('Multiplier', num('mult',0.1)) + row('Source', sel('source',['hl2','close']))
+    + (k === 'st' ? row('ATR Timeframe (minutes)', sel('atrTf',['1','3','5','15','30','60'])) + row('Manual ATR value (0 = auto)', num('atrManual',0.01)) + row('ATR Period', num('period',1)) + row('Multiplier', num('mult',0.1)) + row('Source', sel('source',['hl2','close']))
       : row('Calculation', sel('calc',['Chart bricks (GitHub wala)','Candle (Pine code)'])) + row('Brick size mode', sel('brickMode',['ATR (frozen once)','ATR (live)','Traditional (fixed)'])) + row('Fixed brick size', num('brickFixed',0.01)) + row('ATR length for brick size', num('brickAtrLen',1))
       + row('Band ATR source', sel('bandSrc',['Live chart ATR','Brick ATR (locked)'])) + row('Multiplier', num('mult',0.1)) + row('Live ATR length', num('len',1))
       + ['preview:React on live bar','zones:BEAR/BULL zones','tags:BULL/BEAR bubbles','levels:Next-brick levels'].map(x => row(x.split(':')[1], `<input type="checkbox" data-f="${x.split(':')[0]}">`)).join(''))
@@ -6054,7 +6056,7 @@ const AVI = {
   calc(bars){
     const o = this.cfg(), n = bars.length, last = bars[n-1];
     const crypto = o.market === 'Auto' ? !/^(XAU|XAG)/.test(state.symbol) : o.market === 'Crypto';
-    const key = [state.symbol, n, bars[0] && bars[0].t, last && last.c, last && last.h, last && last.l, STX.tickBars().length, ATR15.symKey(), ATR15.ver, JSON.stringify(o)].join();
+    const key = [state.symbol, n, bars[0] && bars[0].t, last && last.c, last && last.h, last && last.l, STX.tickBars().length, ATR15.symKey(), ATR15.ver, ATR15.manual, JSON.stringify(o)].join();
     const old = this.memo[key]; if (old) return old;
     const r = STX.emu(bars, { brickMode:'ATR (live)', brickAtrLen:o.brickLen || (crypto ? 7 : 5), len:o.stLen || (crypto ? 14 : 2), mult:o.factor || (crypto ? 3 : 2.1), bandSrc:'Live chart ATR', preview:o.preview, bandAtr:ATR15.series(bars, o.stLen || (crypto ? 14 : 2)) });
     const ma = this.ma(); let j = -1, tr = 0;
