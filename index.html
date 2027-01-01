@@ -1718,8 +1718,9 @@ function trueRange(prevClose, h, l){
 // Renko Supertrend ka ATR 15-minute candles se (brick ka ATR hamesha ~1 box hota hai).
 // Har brick ko uske time se pehle BAND ho chuki aakhri 15m candle ka ATR milta hai (no repaint).
 const ATR15 = {
-  ms: 900000, key: '', bars: [], from: Infinity, ver: 0, busy: false, tried: 0, memo: {},
-  symKey(){ return state.symbol + '|' + symAdj(state.symbol)(1000); },
+  get min(){ try{ return +STX.cfg('st').atrTf || 15; }catch(e){ return 15; } },
+  get ms(){ return this.min * 60000; }, key: '', bars: [], from: Infinity, ver: 0, busy: false, tried: 0, memo: {},
+  symKey(){ return this.min + '|' + state.symbol + '|' + symAdj(state.symbol)(1000); },
   ensure(firstT){
     const key = this.symKey(), now = Date.now(), last = this.bars[this.bars.length-1];
     const stale = key !== this.key || firstT < this.from || !last || now >= last.t + 2*this.ms;
@@ -1728,7 +1729,7 @@ const ATR15 = {
     this.load(state.symbol, key, firstT).catch(e => console.warn('15m ATR load failed', e)).finally(() => { this.busy = false; });
   },
   async load(sym, key, firstT){
-    const A = symAdj(sym), base = `${restBaseFor(sym)}${klinesPathFor(sym)}?symbol=${apiSymbol(sym)}&interval=15m&limit=1500`;
+    const A = symAdj(sym), base = `${restBaseFor(sym)}${klinesPathFor(sym)}?symbol=${apiSymbol(sym)}&interval=${this.min === 60 ? '1h' : this.min + 'm'}&limit=1500`;
     let all = [], end = null;
     for (let page=0; page<8; page++){ // max 8 pages = lagbhag 125 din
       const res = await fetch(end == null ? base : base + '&endTime=' + end);
@@ -5740,7 +5741,7 @@ document.querySelectorAll('#settingsDrawer h4').forEach(h => {
 </script>
 <script>
 const STX = {
-  def: { period:10, mult:3, source:'close', up:'#34d3b3', down:'#7461ee', width:1.8, style:'solid', line:true, signals:true, buySym:'triangle', sellSym:'triangle', size:1.1, cloudOnly:false },
+  def: { atrTf:'15', period:10, mult:3, source:'close', up:'#34d3b3', down:'#7461ee', width:1.8, style:'solid', line:true, signals:true, buySym:'triangle', sellSym:'triangle', size:1.1, cloudOnly:false },
   memo: {},
   cfg(k){ return Object.assign({}, this.def, k === 'se' ? { up:'#089981', down:'#f23645', width:2, calc:'Chart bricks (GitHub wala)', brickMode:'ATR (frozen once)', brickFixed:1, brickAtrLen:14, bandSrc:'Live chart ATR', len:10, preview:true, zones:true, tags:true, levels:false } : { source:'hl2' }, (state.settings.stx || {})[k]); },
   // Tick chart: keep our own 1-minute history (live ticks don't build time candles reliably)
@@ -5854,7 +5855,7 @@ const STX = {
   const sym = f => `<select data-f="${f}">${document.getElementById('stBuySym').innerHTML.replace(/ selected(="")?/g,'')}</select>`;
   const num = (f, step) => `<input type="number" data-f="${f}" step="${step}" min="0.1">`;
   box.innerHTML = [['st','Supertrend'],['se','Renko Emulated Supertrend']].map(([k,n]) => `<div data-k="${k}"><h4>${n}</h4>`
-    + (k === 'st' ? row('ATR Period', num('period',1)) + row('Multiplier', num('mult',0.1)) + row('Source', sel('source',['hl2','close']))
+    + (k === 'st' ? row('ATR Timeframe (minutes)', sel('atrTf',['5','15','30','60'])) + row('ATR Period', num('period',1)) + row('Multiplier', num('mult',0.1)) + row('Source', sel('source',['hl2','close']))
       : row('Calculation', sel('calc',['Chart bricks (GitHub wala)','Candle (Pine code)'])) + row('Brick size mode', sel('brickMode',['ATR (frozen once)','ATR (live)','Traditional (fixed)'])) + row('Fixed brick size', num('brickFixed',0.01)) + row('ATR length for brick size', num('brickAtrLen',1))
       + row('Band ATR source', sel('bandSrc',['Live chart ATR','Brick ATR (locked)'])) + row('Multiplier', num('mult',0.1)) + row('Live ATR length', num('len',1))
       + ['preview:React on live bar','zones:BEAR/BULL zones','tags:BULL/BEAR bubbles','levels:Next-brick levels'].map(x => row(x.split(':')[1], `<input type="checkbox" data-f="${x.split(':')[0]}">`)).join(''))
@@ -6053,7 +6054,7 @@ const AVI = {
   calc(bars){
     const o = this.cfg(), n = bars.length, last = bars[n-1];
     const crypto = o.market === 'Auto' ? !/^(XAU|XAG)/.test(state.symbol) : o.market === 'Crypto';
-    const key = [state.symbol, n, bars[0] && bars[0].t, last && last.c, last && last.h, last && last.l, STX.tickBars().length, JSON.stringify(o)].join();
+    const key = [state.symbol, n, bars[0] && bars[0].t, last && last.c, last && last.h, last && last.l, STX.tickBars().length, ATR15.symKey(), ATR15.ver, JSON.stringify(o)].join();
     const old = this.memo[key]; if (old) return old;
     const r = STX.emu(bars, { brickMode:'ATR (live)', brickAtrLen:o.brickLen || (crypto ? 7 : 5), len:o.stLen || (crypto ? 14 : 2), mult:o.factor || (crypto ? 3 : 2.1), bandSrc:'Live chart ATR', preview:o.preview });
     const ma = this.ma(); let j = -1, tr = 0;
@@ -6068,11 +6069,13 @@ const AVI = {
     });
     // trades: entry at flip close, stop by chosen basis, targets in R
     const A = STX.atr(bars, o.brickLen || (crypto ? 7 : 5)); r.trades = [];
+    const H = ATR15.series(bars, o.brickLen || (crypto ? 7 : 5));
     for (let i=1;i<n;i++){
       if (r.dir[i-1] == null || r.dir[i] === r.dir[i-1]) continue;
       const side = r.dir[i], e = bars[i].c;
       let st = o.rrMode === 'SuperTrend' ? r.line[i] : o.rrMode === 'Signal candle' ? (side === 1 ? bars[i].l : bars[i].h) : e - side*o.rrBricks*A[i];
-      if (st == null || (e-st)*side <= 0) st = e - side*0.01;
+      const gap = H[i] || A[i] || e*0.001; // SL kam se kam 1 ATR door
+      if (st == null || (e-st)*side < gap) st = e - side*gap;
       r.trades.push({ i, side, e, st, t:[o.t1,o.t2,o.t3].map(k => e + (e-st)*k) });
     }
     this.memo = { [key]:r }; return r;
@@ -6135,7 +6138,7 @@ const AVI = {
   const build = () => {
   const dr = document.getElementById('settingsDrawer');
   if (!dr.querySelector('.sec')) return setTimeout(build, 200);
-  dr.querySelectorAll('.sec').forEach(x => { const h = x.querySelector('.secHead'); if (h && /Supertrend|EMA|Ichimoku/i.test(h.textContent)) x.style.setProperty('display','none','important'); });
+  dr.querySelectorAll('.sec').forEach(x => { const h = x.querySelector('.secHead'); if (h && h.textContent.trim() !== 'Supertrend' && /Supertrend|EMA|Ichimoku/i.test(h.textContent)) x.style.setProperty('display','none','important'); });
   const groups = [["Engine", {"market": "Market", "brickLen": "Brick ATR length (0 = auto)", "factor": "SuperTrend factor (0 = auto)", "stLen": "SuperTrend length (0 = auto)", "preview": "Live bar preview"}], ["SuperTrend line & cloud", {"line": "Show line", "up": "Line bull", "down": "Line bear", "warm": "Warm-up color", "width": "Line thickness", "style": "Line style", "cloud": "Show cloud", "cloudUp": "Cloud bull", "cloudDn": "Cloud bear", "cloudA": "Cloud transparency"}], ["Zones, bubbles, levels", {"zones": "BULL/BEAR background", "zoneUp": "Bull zone", "zoneDn": "Bear zone", "zoneA": "Zone transparency", "tags": "Flip bubbles", "bullBub": "BULL bubble", "bullTxt": "BULL text", "bearBub": "BEAR bubble", "bearTxt": "BEAR text", "tagSize": "Bubble text size", "levels": "Next-brick thresholds", "lvlColor": "Threshold color"}], ["SMA band", {"mas": "Show both lines", "maTF": "Timeframe (minutes)", "maLen": "SMA length", "maW": "Line thickness", "dynamic": "Dynamic colors", "m1": "High line static", "m2": "Low line static", "band": "Trend band", "maBull": "Bull color", "maBear": "Bear color", "maNeut": "Neutral color", "bandA": "Band transparency", "maBg": "Trend background", "bgBull": "Bull background", "bgBear": "Bear background", "bgA": "Background transparency", "maBars": "Color bars by trend", "barBull": "Bull bars", "barBear": "Bear bars", "hold": "Hold trend inside band"}], ["Signals", {"entries": "Trend entry B/S", "buyCol": "B color", "sellCol": "S color", "maCross": "MA crossover signals", "crossBull": "MA+ color", "crossBear": "MA- color"}], ["Targets and stop-loss", {"rr": "Show levels", "rrMode": "Stop basis", "rrBricks": "Stop distance in bricks", "t1": "Target 1 (R)", "t2": "Target 2 (R)", "t3": "Target 3 (R)", "rrEntryCol": "Entry color", "rrSlCol": "SL color", "rrTCol": "Target color", "rrW": "Line thickness", "rrStyle": "Target line style"}], ["Candles and bricks", {"candles": "Show candles", "cUp": "Candle up", "cDn": "Candle down", "boxes": "Show brick boxes", "boxUp": "Brick up", "boxDn": "Brick down", "boxA": "Brick transparency", "forming": "Forming brick", "priceLine": "Live price line", "priceCol": "Price color", "grid": "Price scale and grid"}]];
   const lists = { market:['Auto','Crypto','Other'], style:['solid','dashed','dotted'], rrStyle:['solid','dashed','dotted'], rrMode:['SuperTrend','Signal candle','Renko bricks'] };
   const first = dr.querySelector('.sec'), cfg = AVI.cfg();
