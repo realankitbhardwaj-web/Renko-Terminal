@@ -402,7 +402,7 @@ html.dark #symBox{background:linear-gradient(180deg,#131943,#0a0d26) !important;
 #bottomBar #zoomBox button{height:18px !important; width:30px !important; font-size:15px !important; padding:0 !important; display:flex; align-items:center; justify-content:center; line-height:1;}
 /* latency badge: same white pill as +/− and Live */
 #bottomBar #latBadge{background:var(--floatBg); border:1px solid var(--border); box-shadow:0 4px 14px rgba(0,0,0,.18); line-height:18px;}
-#btnSTOCH,#btnSTRAT,#btnSMA,#btnZLK,#btnSessionBreaks,#stochPane,#stochGrip{display:none !important;}
+#btnSTRAT,#btnSMA,#btnZLK,#btnSessionBreaks,#btnCandle{display:none !important;}
 </style>
 </head>
 <body>
@@ -1718,9 +1718,9 @@ function trueRange(prevClose, h, l){
 // Renko Supertrend ka ATR 15-minute candles se (brick ka ATR hamesha ~1 box hota hai).
 // Har brick ko uske time se pehle BAND ho chuki aakhri 15m candle ka ATR milta hai (no repaint).
 const ATR15 = {
-  get min(){ try{ return +STX.cfg('st').atrTf || 15; }catch(e){ return 15; } },
+  get min(){ try{ return +AVI.cfg().atrTf || 15; }catch(e){ return 15; } },
   get ms(){ return this.min * 60000; },
-  get manual(){ try{ return Math.max(0, +STX.cfg('st').atrManual || 0); }catch(e){ return 0; } }, key: '', bars: [], from: Infinity, ver: 0, busy: false, tried: 0, memo: {},
+  get manual(){ try{ return 0; }catch(e){ return 0; } }, key: '', bars: [], from: Infinity, ver: 0, busy: false, tried: 0, memo: {},
   symKey(){ return this.min + '|' + state.symbol + '|' + symAdj(state.symbol)(1000); },
   ensure(firstT){
     const key = this.symKey(), now = Date.now(), last = this.bars[this.bars.length-1];
@@ -2104,6 +2104,21 @@ const Extra = {
     ctx.save(); ctx.beginPath(); ctx.rect(0,14,w-R.padRight,h-32); ctx.clip();
     if (ind.stochOn){ this.line(ctx, a, b, xToPx, y, d, '#f97316'); this.line(ctx, a, b, xToPx, y, k, '#2962ff'); }
     if (onStoch) this.overlays(ctx, k, a, b, xToPx, y);
+    // Stochastic signal: %K, %D ko 20 ke neeche upar kaate = BUY, 80 ke upar neeche kaate = SELL
+    if (ind.stochOn){
+      const m = R.ctx; m.save(); m.beginPath(); m.rect(0, R.padTop, R.w-R.padRight, R.h-R.padTop-R.padBottom); m.clip();
+      for (let i = Math.max(1, a); i <= b && i < series.length; i++){
+        const k1 = k(i-1), d1 = d(i-1), k2 = k(i), d2 = d(i);
+        if (k1 == null || d1 == null || k2 == null || d2 == null) continue;
+        const side = k1 <= d1 && k2 > d2 && d1 < 20 ? 1 : k1 >= d1 && k2 < d2 && d1 > 80 ? -1 : 0;
+        if (!side) continue;
+        const x = xToPx(i), txt = side === 1 ? '▲B' : '▼S';
+        for (const [g, py] of [[ctx, y(k2) + side*10], [m, side === 1 ? yToPx(loOf(series[i])) + 16 : yToPx(hiOf(series[i])) - 16]]){
+          g.save(); g.font = 'bold 10px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = side === 1 ? '#089981' : '#f23645'; g.fillText(txt, x, py); g.restore();
+        }
+      }
+      m.restore();
+    }
     ctx.restore();
     R.drawTimeAxis(ctx, series, a, b, xToPx); ctx.textAlign = 'left';
     // latest %K: dot on the line and a value tag on the right scale
@@ -2307,6 +2322,7 @@ const Indicators = {
     if (ind.supertrend){
       this.atr = atrSeries(c, 14);
       this.computeSupertrend(c);
+      state.settings.src_st = 'renko';
       this.fromSource('st','computeSupertrendOnRenkoBricks','supertrendRenko');
     }
     if (ind.reversalZones) this.computeReversalZones(c);
@@ -2545,13 +2561,15 @@ const Indicators = {
   // trailing bands move brick-to-brick instead of being distorted by mapping a time-based
   // line onto the price-based brick x-axis (that mapping caused the odd diagonal jumps).
   computeSupertrendOnRenkoBricks(bricks){
+    state.settings.src_st = 'renko';
     if (!bricks.length){ this.supertrendRenko = { line:[], dir:[] }; return; }
     if (bricks[0].isCandle){ // 'Candles' calculation mode: pehle jaisa
-      this.supertrendRenko = this.supertrendCore(bricks, state.settings.stPeriod, state.settings.stMult, state.settings.stSource);
+      const c = typeof STX !== 'undefined' ? STX.cfg('st') : { period:state.settings.stPeriod, mult:state.settings.stMult, source:state.settings.stSource };
+      this.supertrendRenko = this.supertrendCore(bricks, c.period, c.mult, c.source);
       return;
     }
     const o = typeof STX !== 'undefined' ? STX.cfg('st') : { period:state.settings.stPeriod, mult:state.settings.stMult, source:state.settings.stSource }; // alerts = chart wali line
-    this.supertrendRenko = ATR15.supertrend(bricks, o.period, o.mult, o.source);
+    this.supertrendRenko = this.supertrendCore(bricks.map(x => ({ h:Math.max(x.o,x.c), l:Math.min(x.o,x.c), c:x.c })), o.period, o.mult, o.source);
   },
 
   // ---- Reversal Entry Zones engine — exact port of the confirmed-pivot algorithm.
@@ -2723,7 +2741,7 @@ function cloudOk(bars, i, d){
 
 // every other indicator and the strategy stay off, even if an old preset turns them on
 function onlyIchimoku(){
-  const ind = state.indicators; for (const k in ind) if (ind[k] === true) ind[k] = false;
+  const ind = state.indicators; for (const k in ind) if (ind[k] === true && k !== 'supertrend' && k !== 'stochOn') ind[k] = false;
   return;
   if (!state.settings.v6){ state.settings.v6 = 1; ind.supertrend = ind.stEmu = ind.emaOn = ind.ichimoku = true; }
 }
@@ -5810,18 +5828,11 @@ const STX = {
     const bars = k === 'st' && renko ? bricks : candles;
     if (!bars.length) return;
     const last = bars[bars.length-1], key = [own, bars.length, bars[0].t, last.c, last.h, last.l, o.period, o.mult, o.source, o.brickMode, o.brickFixed, o.brickAtrLen, o.bandSrc, o.len, o.preview, k === 'st' && renko ? ATR15.symKey() + ATR15.ver + ':' + ATR15.manual + ':' + bars.length : ''].join();
-    if (k === 'st' && renko) ATR15.ensure(bars[0].t);
+    
     let m = this.memo[k];
     if (!m || m.key !== key){
-      const r = k === 'st' && renko ? ATR15.supertrend(bars, o.period, o.mult, o.source) : k === 'se' && !own ? this.emu(bars, o) : own ? Indicators.supertrendCore(bars, o.len, o.mult, 'close') : Indicators.supertrendCore(renko ? bars.map(x => ({ h:Math.max(x.o,x.c), l:Math.min(x.o,x.c), c:x.c })) : bars, o.period, o.mult, o.source);
+      const r = k === 'st' ? Indicators.supertrendCore(renko ? bars.map(x => ({ h:Math.max(x.o,x.c), l:Math.min(x.o,x.c), c:x.c })) : bars, o.period, o.mult, o.source) : k === 'se' && !own ? this.emu(bars, o) : own ? Indicators.supertrendCore(bars, o.len, o.mult, 'close') : Indicators.supertrendCore(renko ? bars.map(x => ({ h:Math.max(x.o,x.c), l:Math.min(x.o,x.c), c:x.c })) : bars, o.period, o.mult, o.source);
       m = this.memo[k] = { key, r };
-    }
-    if (k === 'st' && renko){
-      const s = ATR15.series(bars, o.period), v = s[s.length-1];
-      const src = ATR15.manual > 0 ? 'Manual' : ATR15.min + 'm';
-      const txt = v == null ? 'ST ' + src + ': ATR load ho raha / fail' : 'ST ' + src + ' · ATR ' + v.toFixed(2) + ' × ' + o.mult + ' = ' + (v*o.mult).toFixed(1);
-      ctx.save(); ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#7461ee';
-      ctx.fillText(txt, 8, ctx.canvas.height / (window.devicePixelRatio || 1) - 48); ctx.restore();
     }
     let { line, dir } = m.r;
     let flip = -1; for (let i=dir.length-1;i>0;i--) if (dir[i-1] != null && dir[i] !== dir[i-1]){ flip = i; break; }
@@ -5865,7 +5876,7 @@ const STX = {
   const sym = f => `<select data-f="${f}">${document.getElementById('stBuySym').innerHTML.replace(/ selected(="")?/g,'')}</select>`;
   const num = (f, step) => `<input type="number" data-f="${f}" step="${step}" min="0.1">`;
   box.innerHTML = [['st','Supertrend'],['se','Renko Emulated Supertrend']].map(([k,n]) => `<div data-k="${k}"><h4>${n}</h4>`
-    + (k === 'st' ? row('ATR Timeframe (minutes)', sel('atrTf',['1','3','5','15','30','60'])) + row('Manual ATR value (0 = auto)', num('atrManual',0.01)) + row('ATR Period', num('period',1)) + row('Multiplier', num('mult',0.1)) + row('Source', sel('source',['hl2','close']))
+    + (k === 'st' ? row('ATR Period', num('period',1)) + row('Multiplier', num('mult',0.1)) + row('Source', sel('source',['hl2','close']))
       : row('Calculation', sel('calc',['Chart bricks (GitHub wala)','Candle (Pine code)'])) + row('Brick size mode', sel('brickMode',['ATR (frozen once)','ATR (live)','Traditional (fixed)'])) + row('Fixed brick size', num('brickFixed',0.01)) + row('ATR length for brick size', num('brickAtrLen',1))
       + row('Band ATR source', sel('bandSrc',['Live chart ATR','Brick ATR (locked)'])) + row('Multiplier', num('mult',0.1)) + row('Live ATR length', num('len',1))
       + ['preview:React on live bar','zones:BEAR/BULL zones','tags:BULL/BEAR bubbles','levels:Next-brick levels'].map(x => row(x.split(':')[1], `<input type="checkbox" data-f="${x.split(':')[0]}">`)).join(''))
@@ -6037,14 +6048,14 @@ const STX = {
   const mode = t => { state.chartType = t; saveLayout(); apply(); marks(); };
   bC.onclick = () => mode('candles'); bR.onclick = () => mode('renko');
   bA.onclick = () => { state.settings.aviOn = state.settings.aviOn === false; saveLayout(); marks(); apply(); };
-  state.settings.split = state.settings.inBrick = false;
+  state.settings.split = state.settings.inBrick = false; state.chartType = 'renko';
   apply(); marks(); setInterval(() => { marks(); draw(); }, 300);
 })();
 </script>
-<style>#btnST,#btnSTE,#btnEMA,#btnICHI,#btnSplit,#btnInBrick{display:none !important}</style>
+<style>#btnSTE,#btnEMA,#btnICHI,#btnSplit,#btnInBrick{display:none !important}</style>
 <script>
 const AVI = {
-  def: { market:'Auto', preview:true, zones:true, tags:true, levels:false, cloud:true, line:true, up:'#089981', down:'#f23645', width:2, style:'solid', cloudA:80, zoneA:85,
+  def: { atrTf:'15', market:'Auto', preview:true, zones:true, tags:true, levels:false, cloud:true, line:true, up:'#089981', down:'#f23645', width:2, style:'solid', cloudA:80, zoneA:85,
     mas:true, band:true, maBg:false, maBars:false, hold:true, dynamic:true, m1:'#2196f3', m2:'#ff9800', maBull:'#4caf50', maBear:'#f44336', maCross:false, entries:true,
     brickLen:0, factor:0, stLen:0, warm:'#9e9e9e', cloudUp:'#089981', cloudDn:'#f23645', zoneUp:'#089981', zoneDn:'#f23645',
     bullBub:'#089981', bullTxt:'#ffffff', bearBub:'#f23645', bearTxt:'#ffffff', tagSize:10, lvlColor:'#9e9e9e', maTF:2, maLen:200, maW:2, bandA:75, maNeut:'#9e9e9e',
@@ -6149,8 +6160,8 @@ const AVI = {
   const dr = document.getElementById('settingsDrawer');
   if (!dr.querySelector('.sec')) return setTimeout(build, 200);
   dr.querySelectorAll('.sec').forEach(x => { const h = x.querySelector('.secHead'); if (h && h.textContent.trim() !== 'Supertrend' && /Supertrend|EMA|Ichimoku/i.test(h.textContent)) x.style.setProperty('display','none','important'); });
-  const groups = [["Engine", {"market": "Market", "brickLen": "Brick ATR length (0 = auto)", "factor": "SuperTrend factor (0 = auto)", "stLen": "SuperTrend ATR length (0 = auto)", "preview": "Live bar preview"}], ["SuperTrend line & cloud", {"line": "Show line", "up": "Line bull", "down": "Line bear", "warm": "Warm-up color", "width": "Line thickness", "style": "Line style", "cloud": "Show cloud", "cloudUp": "Cloud bull", "cloudDn": "Cloud bear", "cloudA": "Cloud transparency"}], ["Zones, bubbles, levels", {"zones": "BULL/BEAR background", "zoneUp": "Bull zone", "zoneDn": "Bear zone", "zoneA": "Zone transparency", "tags": "Flip bubbles", "bullBub": "BULL bubble", "bullTxt": "BULL text", "bearBub": "BEAR bubble", "bearTxt": "BEAR text", "tagSize": "Bubble text size", "levels": "Next-brick thresholds", "lvlColor": "Threshold color"}], ["SMA band", {"mas": "Show both lines", "maTF": "Timeframe (minutes)", "maLen": "SMA length", "maW": "Line thickness", "dynamic": "Dynamic colors", "m1": "High line static", "m2": "Low line static", "band": "Trend band", "maBull": "Bull color", "maBear": "Bear color", "maNeut": "Neutral color", "bandA": "Band transparency", "maBg": "Trend background", "bgBull": "Bull background", "bgBear": "Bear background", "bgA": "Background transparency", "maBars": "Color bars by trend", "barBull": "Bull bars", "barBear": "Bear bars", "hold": "Hold trend inside band"}], ["Signals", {"entries": "Trend entry B/S", "buyCol": "B color", "sellCol": "S color", "maCross": "MA crossover signals", "crossBull": "MA+ color", "crossBear": "MA- color"}], ["Targets and stop-loss", {"rr": "Show levels", "rrMode": "Stop basis", "rrBricks": "Stop distance in bricks", "t1": "Target 1 (R)", "t2": "Target 2 (R)", "t3": "Target 3 (R)", "rrEntryCol": "Entry color", "rrSlCol": "SL color", "rrTCol": "Target color", "rrW": "Line thickness", "rrStyle": "Target line style"}], ["Candles and bricks", {"candles": "Show candles", "cUp": "Candle up", "cDn": "Candle down", "boxes": "Show brick boxes", "boxUp": "Brick up", "boxDn": "Brick down", "boxA": "Brick transparency", "forming": "Forming brick", "priceLine": "Live price line", "priceCol": "Price color", "grid": "Price scale and grid"}]];
-  const lists = { market:['Auto','Crypto','Other'], style:['solid','dashed','dotted'], rrStyle:['solid','dashed','dotted'], rrMode:['SuperTrend','Signal candle','Renko bricks'] };
+  const groups = [["Setting", {"atrTf": "ATR Timeframe (minute)", "stLen": "ATR Length (0 = auto)", "factor": "Multiplier (0 = auto)"}], ["SuperTrend line & cloud", {"line": "Show line", "up": "Line bull", "down": "Line bear", "warm": "Warm-up color", "width": "Line thickness", "style": "Line style", "cloud": "Show cloud", "cloudUp": "Cloud bull", "cloudDn": "Cloud bear", "cloudA": "Cloud transparency"}], ["Zones, bubbles, levels", {"zones": "BULL/BEAR background", "zoneUp": "Bull zone", "zoneDn": "Bear zone", "zoneA": "Zone transparency", "tags": "Flip bubbles", "bullBub": "BULL bubble", "bullTxt": "BULL text", "bearBub": "BEAR bubble", "bearTxt": "BEAR text", "tagSize": "Bubble text size", "levels": "Next-brick thresholds", "lvlColor": "Threshold color"}], ["SMA band", {"mas": "Show both lines", "maTF": "Timeframe (minutes)", "maLen": "SMA length", "maW": "Line thickness", "dynamic": "Dynamic colors", "m1": "High line static", "m2": "Low line static", "band": "Trend band", "maBull": "Bull color", "maBear": "Bear color", "maNeut": "Neutral color", "bandA": "Band transparency", "maBg": "Trend background", "bgBull": "Bull background", "bgBear": "Bear background", "bgA": "Background transparency", "maBars": "Color bars by trend", "barBull": "Bull bars", "barBear": "Bear bars", "hold": "Hold trend inside band"}], ["Signals", {"entries": "Trend entry B/S", "buyCol": "B color", "sellCol": "S color", "maCross": "MA crossover signals", "crossBull": "MA+ color", "crossBear": "MA- color"}], ["Targets and stop-loss", {"rr": "Show levels", "rrMode": "Stop basis", "rrBricks": "Stop distance in bricks", "t1": "Target 1 (R)", "t2": "Target 2 (R)", "t3": "Target 3 (R)", "rrEntryCol": "Entry color", "rrSlCol": "SL color", "rrTCol": "Target color", "rrW": "Line thickness", "rrStyle": "Target line style"}], ["Candles and bricks", {"candles": "Show candles", "cUp": "Candle up", "cDn": "Candle down", "boxes": "Show brick boxes", "boxUp": "Brick up", "boxDn": "Brick down", "boxA": "Brick transparency", "forming": "Forming brick", "priceLine": "Live price line", "priceCol": "Price color", "grid": "Price scale and grid"}]];
+  const lists = { atrTf:['1','3','5','15','30','60'], market:['Auto','Crypto','Other'], style:['solid','dashed','dotted'], rrStyle:['solid','dashed','dotted'], rrMode:['SuperTrend','Signal candle','Renko bricks'] };
   const first = dr.querySelector('.sec'), cfg = AVI.cfg();
   groups.forEach(([title, labels]) => {
     const sec = document.createElement('div'), head = document.createElement('h4'), body = document.createElement('div');
@@ -6161,7 +6172,7 @@ const AVI = {
       if (lists[k]) lists[k].forEach(x => el.add(new Option(x,x))); else el.type = typeof v === 'boolean' ? 'checkbox' : typeof v === 'number' ? 'number' : 'color';
       if (el.type === 'number') el.step = 0.1;
       el[el.type === 'checkbox' ? 'checked' : 'value'] = v;
-      el.onchange = () => { (state.settings.avi || (state.settings.avi = {}))[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value; saveLayout(); AVI.memo = {}; if (Render.canvas) Render.draw(); };
+      el.onchange = () => { (state.settings.avi || (state.settings.avi = {}))[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value; saveLayout(); AVI.memo = {}; Indicators.recompute(); if (Render.canvas) Render.draw(); };
       row.appendChild(el); body.appendChild(row);
     });
     sec.append(head, body); first.before(sec);
